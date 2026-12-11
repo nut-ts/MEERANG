@@ -1020,7 +1020,125 @@ a { color: inherit; text-decoration: none; }
   // 3. APP STATE & HELPERS
   // =========================================================================
   let trips = [], gearList = [], activeTripId = 'trip_north_69', activeDay = 'ALL';
-  let editingDayId = '', deletingDayId = '';
+  let editingDayId = '', deletingDayId = '', editingStopIdx = -1;
+  let draft = {}, editDraft = null, pickingMapCoord = false;
+  let map = null, tileLayer = null, refTileLayer = null, routeLayer = null, searchLayer = null;
+  let mapStyleIdx = 0, showRoute = true, currentTab = 'trip', sheetState = 'mid';
+  let searchResults = [], searchMarkers = [], routeStopMarkers = {}, routeFetchToken = 0;
+  let roadLegCache = {}, roadGeoCache = {};
+  let voiceOn = true, checkin = null, lastVoice = null, audioCtx = null;
+  let gsheetCfg = { url: '', userKey: 'meerang69', autoSync: true, lastSync: '' };
+  let gsheetSyncing = false, gsheetAutoTimer = null;
+
+  function reopenEditStopFromDraft() {
+    if (editingStopIdx >= 0) window.openEditStopModal(editingStopIdx);
+  }
+
+  const GAS_SCRIPT_TEMPLATE = `/**
+ * MEERANG - Google Sheets Cloud Database (Google Apps Script)
+ */
+function onOpen() {
+  try {
+    SpreadsheetApp.getUi()
+      .createMenu('⚡ MEERANG')
+      .addItem('💾 ซิงค์การแก้ไขจากตาราง Trip_Stops_View เข้าแอป', 'menuSaveViewToDb')
+      .addToUi();
+  } catch (e) {}
+}
+
+function doGet(e) {
+  try {
+    var params = (e && e.parameter) ? e.parameter : {};
+    var action = String(params.action || 'ping').trim();
+    var userKey = String(params.userKey || 'meerang69').trim();
+
+    if (action === 'ping') {
+      return createJsonResponse({
+        ok: true,
+        msg: 'เชื่อมต่อ MEERANG Google Sheets Database สำเร็จ!'
+      });
+    }
+
+    if (action === 'resolveUrl') {
+      var targetUrl = String(params.url || '').trim();
+      var targetName = String(params.name || '').trim();
+      var resolved = resolveGoogleMapsLocation(targetUrl, targetName);
+      return createJsonResponse({
+        ok: true,
+        found: Boolean(resolved),
+        result: resolved || null
+      });
+    }
+
+    if (action === 'load') {
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var dbSheet = ss.getSheetByName('Trips_DB');
+
+      if (!dbSheet) {
+        return createJsonResponse({ ok: true, found: false });
+      }
+
+      var rows = dbSheet.getDataRange().getValues();
+      for (var i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]).trim() === userKey) {
+          var tripsData = [];
+          var gearData = [];
+
+          try { tripsData = JSON.parse(rows[i][4] || '[]'); } catch (parseErr1) { tripsData = []; }
+          try { gearData = JSON.parse(rows[i][5] || '[]'); } catch (parseErr2) { gearData = []; }
+
+          var changedFromView = mergeViewSheetEditsIntoTrips_(ss, userKey, tripsData);
+          if (changedFromView) {
+            var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+            dbSheet.getRange(i + 1, 2).setValue(nowStr);
+            dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(tripsData));
+          }
+
+          return createJsonResponse({
+            ok: true,
+            found: true,
+            updatedAt: String(rows[i][1] || ''),
+            activeTripId: String(rows[i][2] || ''),
+            trips: tripsData,
+            gearList: gearData
+          });
+        }
+      }
+
+      return createJsonResponse({ ok: true, found: false });
+    }
+
+    return createJsonResponse({ ok: false, error: 'ไม่รู้จักคำสั่ง action: ' + action });
+  } catch (err) {
+    return createJsonResponse({ ok: false, error: String(err) });
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var body = JSON.parse(rawBody);
+
+    var userKey = String(body.userKey || 'meerang69').trim() || 'meerang69';
+    var activeTripId = String(body.activeTripId || '');
+    var trips = Array.isArray(body.trips) ? body.trips : [];
+    var gearList = Array.isArray(body.gearList) ? body.gearList : [];
+    var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+
+    var coordsUpdated = autoResolvePendingLinks_(trips);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    var dbSheet = ss.getSheetByName('Trips_DB');
+    if (!dbSheet) {
+      dbSheet = ss.insertSheet('Trips_DB');
+      var dbHeaders = ['User_Key', 'Updated_At', 'Active_Trip_ID', 'Total_Trips', 'Trips_JSON', 'Gear_JSON'];
+      dbSheet.appendRow(dbHeaders);
+      dbSheet.getRange(1, 1, 1, dbHeaders.length)
+        .setFontWeight('bold')
+        .setBackground('#10b981')
         .setFontColor('#ffffff');
       dbSheet.setFrozenRows(1);
     }
