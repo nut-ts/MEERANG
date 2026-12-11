@@ -526,8 +526,11 @@ a { color: inherit; text-decoration: none; }
       </div>
 
       <div>
-        <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">ลิงก์หมุด Google Maps หรือ Place ID (วางเพื่อดึงพิกัดอัตโนมัติ)</label>
-        <input id="es-pid" class="inp" type="text" placeholder="วางลิงก์ Google Maps หรือเว้นว่าง..." oninput="parseEditMapUrl(this.value)">
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">ลิงก์หมุด Google Maps หรือ Place ID (วางลิงก์เพื่อดึง Lat/Lng อัตโนมัติ)</label>
+        <div style="display:flex;gap:5px;">
+          <input id="es-pid" class="inp" type="text" placeholder="วางลิงก์ Google Maps (รวมถึง maps.app.goo.gl)..." oninput="parseEditMapUrl(this.value)">
+          <button type="button" class="pill-btn pill-sky" style="height:35px;padding:0 10px;" onclick="resolveEditStopFromGoogleLink()">📍 ดึงพิกัด</button>
+        </div>
       </div>
 
       <div class="grid3">
@@ -743,6 +746,10 @@ function doGet(e) {
   if (action === 'ping') {
     return jsonOut({ ok: true, msg: 'เชื่อมต่อ MEERANG Google Sheet สำเร็จ!' });
   }
+  if (action === 'resolveUrl') {
+    var resolved = resolveGoogleMapsLocation(String(p.url || ''), String(p.name || ''));
+    return jsonOut({ ok: true, found: Boolean(resolved), result: resolved || null });
+  }
   if (action === 'load') {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sh = ss.getSheetByName('Trips_DB');
@@ -767,10 +774,26 @@ function doGet(e) {
 function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents || '{}');
+    var postAction = String(body.action || 'save').trim();
     var userKey = String(body.userKey || 'meerang69').trim();
     var trips = body.trips || [];
     var gearList = body.gearList || [];
     var activeTripId = body.activeTripId || '';
+    var updatedCoordsCount = 0;
+    if (postAction === 'syncCoords') {
+      for (var ti = 0; ti < trips.length; ti++) {
+        var stArr = trips[ti].stops || [];
+        for (var si = 0; si < stArr.length; si++) {
+          var rLoc = resolveGoogleMapsLocation(stArr[si].pid || '', stArr[si].name || '');
+          if (rLoc && !isNaN(rLoc.lat) && !isNaN(rLoc.lng)) {
+            stArr[si].lat = rLoc.lat; stArr[si].lng = rLoc.lng;
+            if (!stArr[si].pid && rLoc.placeId) stArr[si].pid = rLoc.placeId;
+            updatedCoordsCount++;
+          }
+          Utilities.sleep(110);
+        }
+      }
+    }
     var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -803,21 +826,77 @@ function doPost(e) {
       for (var s = 0; s < stops.length; s++) {
         var st = stops[s];
         var rawPid = String(st.pid || '').trim();
-        var mPid = rawPid.match(/(?:place_id[:=]|query_place_id=|destination_place_id=)([A-Za-z0-9_-]+)/i);
+        var mPid = rawPid.match(/(?:place_id[:=]|query_place_id=|destination_place_id=)(ChIJ[A-Za-z0-9_-]+)/i);
         var cleanPid = mPid ? mPid[1] : (/^ChIJ[A-Za-z0-9_-]{10,}$/.test(rawPid) ? rawPid : '');
-        var gUrl = (st.lat && st.lng)
-          ? ('https://www.google.com/maps/search/?api=1&query=' + st.lat + ',' + st.lng + (cleanPid ? '&query_place_id=' + cleanPid : ''))
-          : ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(st.name || ''));
+        var cName = String(st.name || '').replace(/^\\s*\\d+\\.\\s*/, '').replace(/\\s*\\+\\s*อาหารเช้า.*$/i, '').replace(/\\s*\\*+.*$/, '').trim();
+        var gUrl = (/^https?:\\/\\//i.test(rawPid) && !/place_id:/i.test(rawPid) && !/query=-?\\d+\\.\\d+/i.test(rawPid))
+          ? rawPid
+          : (cleanPid
+            ? ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cName || (st.lat + ',' + st.lng)) + '&query_place_id=' + cleanPid)
+            : ((st.lat && st.lng) ? ('https://www.google.com/maps/search/?api=1&query=' + st.lat + ',' + st.lng) : ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(st.name || ''))));
         table.push([userKey, tr.title || '', s + 1, st.day || '', st.name || '', st.type || '', st.stay || 0, st.cost || 0, st.lat || '', st.lng || '', st.note || '', gUrl]);
       }
     }
     viewSh.getRange(1, 1, table.length, table[0].length).setValues(table);
     viewSh.getRange(1, 1, 1, table[0].length).setFontWeight('bold');
 
-    return jsonOut({ ok: true, savedAt: nowStr });
+    return jsonOut({ ok: true, savedAt: nowStr, updatedCoordsCount: updatedCoordsCount, trips: postAction === 'syncCoords' ? trips : undefined });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }
+}
+
+function extractCoordsFromText(s) {
+  s = String(s || '');
+  var p = s.match(/!8m2!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/) || s.match(/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/);
+  if (p) return { lat: Number(parseFloat(p[1]).toFixed(6)), lng: Number(parseFloat(p[2]).toFixed(6)) };
+  if (!/query_place_id=|destination_place_id=/i.test(s)) {
+    var q = s.match(/(?:[?&](?:q|query|ll|destination)=)(-?\\d+\\.\\d+)(?:,|%2C)\\s*(-?\\d+\\.\\d+)/i);
+    if (q) return { lat: Number(parseFloat(q[1]).toFixed(6)), lng: Number(parseFloat(q[2]).toFixed(6)) };
+  }
+  var st = s.match(/staticmap\\?center=(-?\\d+\\.\\d+)(?:%2C|,)(-?\\d+\\.\\d+)/i);
+  if (st && Math.abs(parseFloat(st[1]) - 37.09024) > 0.01) return { lat: Number(parseFloat(st[1]).toFixed(6)), lng: Number(parseFloat(st[2]).toFixed(6)) };
+  var at = s.match(/@(-?\\d+\\.\\d+),\\s*(-?\\d+\\.\\d+)/);
+  if (at) return { lat: Number(parseFloat(at[1]).toFixed(6)), lng: Number(parseFloat(at[2]).toFixed(6)) };
+  return null;
+}
+
+function resolveGoogleMapsLocation(raw, placeName) {
+  raw = String(raw || '').trim();
+  var mPid = raw.match(/(?:place_id[:=]|query_place_id=|destination_place_id=)(ChIJ[A-Za-z0-9_-]+)/i);
+  var cleanPid = mPid ? mPid[1] : (/^ChIJ[A-Za-z0-9_-]{10,}$/.test(raw) ? raw : '');
+  var cName = String(placeName || '').replace(/^\\s*\\d+\\.\\s*/, '').replace(/^🏠\\s*/, '').replace(/\\s*\\+\\s*อาหารเช้า.*$/i, '').replace(/\\s*\\*+.*$/, '').trim();
+  var d = extractCoordsFromText(raw);
+  if (d) { d.placeId = cleanPid; return d; }
+  if (/^https?:\\/\\//i.test(raw) && !cleanPid) {
+    try {
+      var cur = raw;
+      for (var h = 0; h < 5; h++) {
+        var rp = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true });
+        var loc = (rp.getHeaders() || {})['Location'] || (rp.getHeaders() || {})['location'] || '';
+        if (loc) {
+          var hp = extractCoordsFromText(loc);
+          if (hp) return hp;
+          cur = loc;
+        } else {
+          var bp = extractCoordsFromText(rp.getContentText() || '');
+          if (bp) return bp;
+          break;
+        }
+      }
+    } catch (e) {}
+  }
+  if (cName) {
+    try {
+      var geo = Maps.newGeocoder().setLanguage('th').setRegion('th').setBounds(5.5, 97.3, 20.6, 105.7).geocode(cName);
+      if (geo && geo.status === 'OK' && geo.results && geo.results.length) {
+        var ch = geo.results[0];
+        for (var i = 0; i < geo.results.length; i++) { if (cleanPid && geo.results[i].place_id === cleanPid) { ch = geo.results[i]; break; } }
+        return { lat: Number(ch.geometry.location.lat.toFixed(6)), lng: Number(ch.geometry.location.lng.toFixed(6)), placeId: cleanPid || ch.place_id || '' };
+      }
+    } catch (e2) {}
+  }
+  return null;
 }
 
 function jsonOut(obj) {
@@ -898,46 +977,63 @@ function jsonOut(obj) {
   function cleanPlaceQueryName(name) {
     return String(name || '')
       .replace(/^\s*\d+\.\s*/, '')
+      .replace(/^🏠\s*/, '')
       .replace(/\s*\+\s*อาหารเช้า.*$/i, '')
       .replace(/\s*\*+.*$/, '')
       .trim();
   }
 
-  // Mobile-safe Google Maps Pin URL (works on iOS App, Android App, and Desktop Browser)
+  function isDirectUserGoogleMapsUrl(raw) {
+    const s = String(raw || '').trim();
+    return /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps)/i.test(s) &&
+      !/place_id:/i.test(s) &&
+      !/maps\/search\/\?api=1&query=-?\d+\.\d+/i.test(s);
+  }
+
+  // Mobile-safe Google Maps Pin URL (prioritizes exact Google Maps Link / Place ID over approximate lat,lng)
   function stopPinUrl(st) {
     if (!st) return 'https://www.google.com/maps';
     const rawPid = String(st.pid || '').trim();
     const cleanPid = extractCleanPlaceId(rawPid);
-    if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(rawPid)) {
+    const qName = cleanPlaceQueryName(st.name);
+    if (isDirectUserGoogleMapsUrl(rawPid)) {
       return rawPid;
+    }
+    if (cleanPid) {
+      const label = qName || (hasValidCoords(st) ? `${Number(st.lat).toFixed(6)},${Number(st.lng).toFixed(6)}` : 'Thailand');
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}&query_place_id=${encodeURIComponent(cleanPid)}`;
     }
     if (hasValidCoords(st)) {
       const q = `${Number(st.lat).toFixed(6)},${Number(st.lng).toFixed(6)}`;
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}${cleanPid ? '&query_place_id=' + encodeURIComponent(cleanPid) : ''}`;
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
     }
-    const qName = cleanPlaceQueryName(st.name) || 'Thailand';
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(qName)}${cleanPid ? '&query_place_id=' + encodeURIComponent(cleanPid) : ''}`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(qName || 'Thailand')}`;
   }
 
-  // Mobile-safe Google Maps Turn-by-Turn Driving Navigation URL from current GPS
+  // Mobile-safe Google Maps Turn-by-Turn Driving Navigation URL (snaps to official Place ID when available)
   function stopNavUrl(st) {
     if (!st) return 'https://www.google.com/maps';
     const cleanPid = extractCleanPlaceId(st.pid);
+    const qName = cleanPlaceQueryName(st.name);
+    if (cleanPid && qName) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(qName)}&destination_place_id=${encodeURIComponent(cleanPid)}&travelmode=driving`;
+    }
     if (hasValidCoords(st)) {
       const dest = `${Number(st.lat).toFixed(6)},${Number(st.lng).toFixed(6)}`;
       return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}${cleanPid ? '&destination_place_id=' + encodeURIComponent(cleanPid) : ''}&travelmode=driving`;
     }
-    const qName = cleanPlaceQueryName(st.name) || 'Thailand';
-    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(qName)}${cleanPid ? '&destination_place_id=' + encodeURIComponent(cleanPid) : ''}&travelmode=driving`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(qName || 'Thailand')}${cleanPid ? '&destination_place_id=' + encodeURIComponent(cleanPid) : ''}&travelmode=driving`;
   }
 
   // Mobile-safe Google Maps Driving Route between two stops
   function legDirUrl(prev, curr) {
     if (!prev || !curr) return stopNavUrl(curr);
-    const orig = `${Number(prev.lat).toFixed(6)},${Number(prev.lng).toFixed(6)}`;
-    const dest = `${Number(curr.lat).toFixed(6)},${Number(curr.lng).toFixed(6)}`;
     const origPid = extractCleanPlaceId(prev.pid);
     const destPid = extractCleanPlaceId(curr.pid);
+    const origName = cleanPlaceQueryName(prev.name);
+    const destName = cleanPlaceQueryName(curr.name);
+    const orig = (origPid && origName) ? origName : `${Number(prev.lat).toFixed(6)},${Number(prev.lng).toFixed(6)}`;
+    const dest = (destPid && destName) ? destName : `${Number(curr.lat).toFixed(6)},${Number(curr.lng).toFixed(6)}`;
     return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(orig)}${origPid ? '&origin_place_id=' + encodeURIComponent(origPid) : ''}&destination=${encodeURIComponent(dest)}${destPid ? '&destination_place_id=' + encodeURIComponent(destPid) : ''}&travelmode=driving`;
   }
 
@@ -946,8 +1042,11 @@ function jsonOut(obj) {
     list.forEach(tr => {
       (tr.stops || []).forEach(s => {
         if (s.type === 'hotel' && s.uid === 'n4' && Number(s.stay) === 60) s.stay = 0;
-        const cleanPid = extractCleanPlaceId(s.pid);
-        if (cleanPid) s.pid = cleanPid;
+        const raw = String(s.pid || '').trim();
+        if (!isDirectUserGoogleMapsUrl(raw)) {
+          const cleanPid = extractCleanPlaceId(raw);
+          if (cleanPid) s.pid = cleanPid;
+        }
       });
     });
   }
@@ -1346,18 +1445,97 @@ function jsonOut(obj) {
 
   function parseCoordsOrUrl(raw) {
     const s = String(raw || '').trim();
-    const pid = s.match(/place_id:([A-Za-z0-9_-]+)/);
-    if (pid) {
-      const hit = makeDefaultTrip().stops.find(x => x.pid === pid[1]);
-      if (hit) return { name: hit.name, addr: hit.note, lat: hit.lat, lng: hit.lng, cat: hit.type, pid: hit.pid };
+    if (!s) return null;
+
+    let placeTitle = '';
+    const nmMatch = s.match(/\/maps\/place\/([^/@?]+)/i);
+    if (nmMatch && nmMatch[1]) {
+      try { placeTitle = decodeURIComponent(nmMatch[1].replace(/\+/g, ' ')).trim(); } catch (e) {}
     }
-    const m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ||
-              s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) ||
-              s.match(/(?:q|query|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i) ||
-              s.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)$/);
-    if (!m) return null;
-    const lt = parseFloat(m[1]), ln = parseFloat(m[2]);
-    return { name: `พิกัดแผนที่ (${lt.toFixed(4)}, ${ln.toFixed(4)})`, addr: 'แกะพิกัดจากลิงก์ Google Maps', lat: lt, lng: ln, cat: 'travel', pid: s.indexOf('http') === 0 ? s : '' };
+
+    // 1. Prioritize exact Google Maps pin (!8m2!3dLAT!4dLNG or last !3dLAT!4dLNG) over @lat,lng camera viewport
+    let m = s.match(/!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if (!m) {
+      const all3d = [...s.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)];
+      if (all3d.length > 0) m = all3d[all3d.length - 1];
+    }
+    if (!m && !/query_place_id=|destination_place_id=/i.test(s)) {
+      m = s.match(/(?:[?&](?:q|query|ll|destination)=)(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+    }
+    if (!m) {
+      m = s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) ||
+          s.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)$/);
+    }
+
+    if (m) {
+      const lt = Number(parseFloat(m[1]).toFixed(6));
+      const ln = Number(parseFloat(m[2]).toFixed(6));
+      return {
+        name: placeTitle || `พิกัดแผนที่ (${lt.toFixed(5)}, ${ln.toFixed(5)})`,
+        addr: 'ดึงพิกัดตรงจากลิงก์ Google Maps',
+        lat: lt,
+        lng: ln,
+        cat: inferCat(placeTitle),
+        pid: extractCleanPlaceId(s) || (s.indexOf('http') === 0 ? s : '')
+      };
+    }
+
+    const pid = extractCleanPlaceId(s);
+    if (pid) {
+      const hit = (getActiveTrip()?.stops || []).find(x => extractCleanPlaceId(x.pid) === pid) ||
+                  makeDefaultTrip().stops.find(x => x.pid === pid);
+      if (hit) return { name: hit.name, addr: hit.note, lat: hit.lat, lng: hit.lng, cat: hit.type, pid: pid };
+    }
+    return null;
+  }
+
+  // Resolve short Google Maps links (maps.app.goo.gl), Place IDs, or names to exact Latitude/Longitude
+  async function resolveGoogleLinkAsync(rawUrlOrPid, fallbackName) {
+    const local = parseCoordsOrUrl(rawUrlOrPid);
+    if (local && (!extractCleanPlaceId(rawUrlOrPid) || /!3d-?\d+\.\d+!4d-?\d+\.\d+/.test(rawUrlOrPid))) {
+      return local;
+    }
+
+    // 1. Resolve via Google Apps Script (supports maps.app.goo.gl redirects & Google Maps Geocoder)
+    if (gsheetCfg.url) {
+      try {
+        const sep = gsheetCfg.url.indexOf('?') >= 0 ? '&' : '?';
+        const api = `${gsheetCfg.url}${sep}action=resolveUrl&url=${encodeURIComponent(rawUrlOrPid || '')}&name=${encodeURIComponent(fallbackName || '')}&t=${Date.now()}`;
+        const res = await fetch(api);
+        const data = await res.json();
+        if (data && data.ok && data.found && data.result && !isNaN(data.result.lat) && !isNaN(data.result.lng)) {
+          return {
+            name: data.result.name || fallbackName || '',
+            lat: Number(data.result.lat),
+            lng: Number(data.result.lng),
+            pid: data.result.placeId || rawUrlOrPid || ''
+          };
+        }
+      } catch (err) {}
+    }
+
+    // 2. Fallback: Query by clean place name via ArcGIS Thailand Geocoder
+    const qName = cleanPlaceQueryName(fallbackName || (local && local.name) || '');
+    if (qName) {
+      try {
+        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(qName)}&countryCode=THA&maxLocations=1&outFields=PlaceName,Place_addr&langCode=th&f=json`;
+        const r = await fetch(url);
+        if (r.ok) {
+          const j = await r.json();
+          const c = j && Array.isArray(j.candidates) && j.candidates[0];
+          if (c && c.location) {
+            return {
+              name: fallbackName || c.attributes?.PlaceName || qName,
+              lat: Number(c.location.y.toFixed(6)),
+              lng: Number(c.location.x.toFixed(6)),
+              pid: rawUrlOrPid || ''
+            };
+          }
+        }
+      } catch (e) {}
+    }
+
+    return local;
   }
 
   window.quickSearch = function(kw) {
@@ -1367,17 +1545,31 @@ function jsonOut(obj) {
   };
 
   window.runPlaceSearch = async function() {
-    const q = (document.getElementById('search-inp')?.value || '').trim();
+    const inp = document.getElementById('search-inp');
+    const q = (inp ? inp.value : '').trim();
+    if (!q) {
+      toast('กรุณาพิมพ์ชื่อสถานที่หรือวางลิงก์ Google Maps', true);
+      return;
+    }
     const box = document.getElementById('search-results');
-    if (!q) { toast('กรุณาพิมพ์ชื่อสถานที่หรือวางลิงก์ก่อนค้นหา', true); return; }
-
-    box.innerHTML = `<div class="box-dark" style="text-align:center;color:#7dd3fc;padding:20px;">⏳ กำลังค้นหา "${esc(q)}"...</div>`;
+    if (box) {
+      box.innerHTML = `<div class="box-dark" style="text-align:center;color:#7dd3fc;padding:22px;">⏳ กำลังค้นหา "${esc(q)}"...</div>`;
+    }
     const center = map ? map.getCenter() : { lat: 13.7563, lng: 100.5018 };
     const found = [];
 
-    // 1. Direct Google Maps URL / Coordinate Parser
-    const direct = parseCoordsOrUrl(q);
-    if (direct) found.push(direct);
+    // 1. Direct Google Maps URL / Coordinate Parser (including maps.app.goo.gl via Google Sheet)
+    const direct = /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(q)
+      ? await resolveGoogleLinkAsync(q, '')
+      : parseCoordsOrUrl(q);
+    if (direct) found.push({
+      name: direct.name || 'หมุดจากลิงก์ Google Maps',
+      addr: direct.addr || 'ดึงพิกัดจากลิงก์ Google Maps',
+      lat: direct.lat,
+      lng: direct.lng,
+      cat: direct.cat || 'travel',
+      pid: direct.pid || q
+    });
 
     // 2. ArcGIS World Geocoding API (Fast Thai Search, Zero Key, File:// Safe)
     try {
@@ -1725,6 +1917,9 @@ function jsonOut(obj) {
           <button type="button" class="pill-btn pill-sky" style="height:27px;justify-content:center;font-size:11px;" onclick="pullTripsFromGSheet(false)">📥 ดึงจาก Sheet</button>
           <button type="button" class="pill-btn" style="height:27px;justify-content:center;font-size:11px;" onclick="openGSheetModal()">⚙️ ตั้งค่า Sheet</button>
         </div>
+        <button type="button" class="btn btn-ghost" style="height:28px;font-size:11px;color:#fcd34d;border-color:rgba(245,158,11,0.45);" onclick="syncAllCoordsFromGoogleMaps()">
+          📍 อัปเดต Lat/Lng ทุกจุดตามลิงก์ Google Maps
+        </button>
       </div>
 
       <div class="row-gap">
@@ -1943,11 +2138,99 @@ function jsonOut(obj) {
 
   window.parseEditMapUrl = function(val) {
     const p = parseCoordsOrUrl(val);
-    if (p) {
+    if (p && (/!3d-?\d+\.\d+!4d-?\d+\.\d+|@-?\d+\.\d+/.test(val) || !extractCleanPlaceId(val))) {
       document.getElementById('es-lat').value = p.lat;
       document.getElementById('es-lng').value = p.lng;
       toast(`ดึงพิกัด ${p.lat}, ${p.lng} จากลิงก์แล้ว`);
+    } else if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(String(val || '').trim())) {
+      window.resolveEditStopFromGoogleLink();
     }
+  };
+
+  window.resolveEditStopFromGoogleLink = async function() {
+    const rawLink = (document.getElementById('es-pid').value || '').trim();
+    const curName = (document.getElementById('es-name').value || '').trim();
+    if (!rawLink && !curName) {
+      toast('กรุณาวางลิงก์ Google Maps หรือระบุชื่อสถานที่ก่อนครับ', true);
+      return;
+    }
+    toast('⏳ กำลังดึงพิกัด Latitude / Longitude จาก Google Maps...');
+    const res = await resolveGoogleLinkAsync(rawLink, curName);
+    if (res && !isNaN(res.lat) && !isNaN(res.lng)) {
+      document.getElementById('es-lat').value = res.lat;
+      document.getElementById('es-lng').value = res.lng;
+      if (!curName && res.name) document.getElementById('es-name').value = res.name;
+      if (map) map.flyTo([res.lat, res.lng], 15, { duration: 0.6 });
+      toast(`✅ อัปเดตพิกัด ${res.lat}, ${res.lng} ตาม Google Maps แล้ว`);
+    } else {
+      toast('ดึงพิกัดจากลิงก์สั้นไม่สำเร็จ แนะนำเชื่อมต่อ Google Sheet (Apps Script เวอร์ชันใหม่) ก่อนครับ', true);
+    }
+  };
+
+  window.syncAllCoordsFromGoogleMaps = async function() {
+    const trip = getActiveTrip();
+    if (!trip || !Array.isArray(trip.stops) || !trip.stops.length) return;
+
+    // 1. Preferred: Server-side Google Maps resolution via connected Google Apps Script
+    if (gsheetCfg.url) {
+      gsheetSyncing = true;
+      updateGSheetTopBadge();
+      renderTripPanel();
+      toast('⏳ กำลังอัปเดต Latitude/Longitude ทุกจุดจาก Google Maps ผ่าน Google Sheet...');
+      try {
+        const res = await fetch(gsheetCfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'syncCoords',
+            userKey: gsheetCfg.userKey || 'meerang69',
+            activeTripId: activeTripId,
+            trips: trips,
+            gearList: gearList
+          })
+        });
+        const data = await res.json();
+        gsheetSyncing = false;
+        if (data && data.ok && Array.isArray(data.trips) && data.trips.length) {
+          trips = data.trips;
+          normalizeTripsPlaceIds(trips);
+          roadLegCache = {};
+          roadGeoCache = {};
+          try { localStorage.removeItem('meerang_road_legs_gmaps_v3'); } catch (e) {}
+          const now = new Date();
+          gsheetCfg.lastSync = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' น.';
+          saveData(true);
+          saveGSheetCfg();
+          updateTripCounters();
+          renderRouteOnMap();
+          renderTripPanel();
+          toast(`✅ อัปเดตพิกัดตาม Google Maps สำเร็จ ${data.updatedCoordsCount || trip.stops.length} จุด พร้อมคำนวณเส้นทางใหม่แล้ว!`);
+          return;
+        }
+      } catch (err) {
+        gsheetSyncing = false;
+      }
+      updateGSheetTopBadge();
+    }
+
+    // 2. Local fallback when Google Sheet is not connected yet
+    toast('⏳ กำลังค้นหาและอัปเดตพิกัดทุกจุด...');
+    let updated = 0;
+    for (let i = 0; i < trip.stops.length; i++) {
+      const st = trip.stops[i];
+      const r = await resolveGoogleLinkAsync(st.pid || '', st.name || '');
+      if (r && !isNaN(r.lat) && !isNaN(r.lng)) {
+        st.lat = r.lat;
+        st.lng = r.lng;
+        updated++;
+      }
+    }
+    roadLegCache = {};
+    roadGeoCache = {};
+    saveData();
+    renderRouteOnMap();
+    renderTripPanel();
+    toast(`✅ อัปเดตพิกัดสำเร็จ ${updated} จุดแล้ว (เชื่อมต่อ Google Sheet เพื่อดึงจาก Google Maps แม่นยำ 100%)`);
   };
 
   window.pickCoordForEdit = function() {
@@ -2034,11 +2317,11 @@ function jsonOut(obj) {
     document.getElementById('pick-banner').classList.add('hidden');
     if (wasEdit && editDraft) reopenEditStopFromDraft();
   };
-
-  window.addCustomTripStop = function() {
+  window.addCustomTripStop = async function() {
     const raw = (document.getElementById('ts-name')?.value || '').trim();
     if (!raw) { toast('กรุณาระบุชื่อจุดแวะ', true); return; }
-    const parsed = parseCoordsOrUrl(raw);
+    const isUrl = /^https?:\/\//i.test(raw);
+    const parsed = isUrl ? await resolveGoogleLinkAsync(raw, '') : parseCoordsOrUrl(raw);
     const t = getActiveTrip();
     const cat = document.getElementById('ts-cat').value;
     const lt = parsed ? parsed.lat : parseFloat(document.getElementById('ts-lat').value);
@@ -2046,13 +2329,13 @@ function jsonOut(obj) {
     t.stops.push({
       uid: 'u' + Date.now(),
       day: document.getElementById('ts-day').value,
-      name: parsed ? parsed.name : raw,
+      name: (parsed && parsed.name) ? parsed.name : raw,
       type: cat,
       lat: isNaN(lt) ? 13.7563 : lt,
       lng: isNaN(ln) ? 100.5018 : ln,
       stay: cat === 'hotel' ? 0 : 60,
       cost: parseFloat(document.getElementById('ts-cost').value) || 0,
-      pid: raw.indexOf('http') === 0 ? raw : '', note: ''
+      pid: isUrl ? raw : (parsed?.pid || ''), note: ''
     });
     draft = {};
     roadGeoCache = {};
