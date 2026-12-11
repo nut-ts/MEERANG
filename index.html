@@ -150,6 +150,7 @@ a { color: inherit; text-decoration: none; }
   flex: 1; overflow-y: auto; padding: 10px 10px 20px;
   display: flex; flex-direction: column; gap: 8px;
 }
+.scroll-list > * { flex-shrink: 0; }
 .card {
   background: var(--bg2); border: 1px solid var(--bg3); border-radius: 15px;
   padding: 10px 12px; cursor: pointer; transition: border-color 0.15s;
@@ -1687,6 +1688,9 @@ function jsonOut(obj) {
             <span class="tbox-lbl">${(r.isOvernight && (r.isLastOfDay || r.stay === 0)) ? '🚀 เช็กเอาต์พรุ่งนี้' : '🚀 เวลาออก <small style="color:#34d399;">(Auto)</small>'}</span>
             <span class="tbox-val" style="color:#6ee7b7;">${(r.isOvernight && (r.isLastOfDay || r.stay === 0)) ? (r.nextDayStart ? `${r.nextDayStart} น.` : 'จบทริป') : `${r.dep} น.`}</span>
             ${(r.isOvernight && !r.isLastOfDay) ? `<span style="font-size:9.5px;color:#93c5fd;margin-top:1px;">เที่ยวต่อวันนี้ ${r.dep} น.</span>` : ''}
+          </div>
+        </div>
+
         <!-- Quick Sightseeing Duration Chips + Mobile-Safe Google Maps Links -->
         <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;margin-top:7px;flex-wrap:wrap;" onclick="event.stopPropagation()">
           <div style="display:flex;align-items:center;gap:3px;flex-wrap:wrap;">
