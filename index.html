@@ -474,6 +474,95 @@ a { color: inherit; text-decoration: none; }
   </div>
 </div>
 
+<!-- EDIT TRIP STOP MODAL -->
+<div id="edit-stop-modal" class="voice-wrap hidden" onclick="if(event.target===this)closeEditStopModal()">
+  <div class="gs-modal-card" style="border-color:var(--amb);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="display:flex;align-items:center;gap:7px;">
+        <span style="font-size:19px;">✏️</span>
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#fcd34d;">แก้ไขข้อมูลจุดแวะในทริป</div>
+          <div style="font-size:11px;color:#94a3b8;">ปรับชื่อ หมวดหมู่ วันเดินทาง ค่าที่พัก และพิกัดแผนที่</div>
+        </div>
+      </div>
+      <button type="button" class="pill-btn" style="height:28px;padding:0 9px;color:#fca5a5;" onclick="closeEditStopModal()">✕ ปิด</button>
+    </div>
+
+    <div class="box-dark" style="display:flex;flex-direction:column;gap:8px;">
+      <div>
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">ชื่อสถานที่ *</label>
+        <input id="es-name" class="inp" type="text" placeholder="ระบุชื่อสถานที่...">
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">วันเดินทาง</label>
+          <select id="es-day" class="inp"></select>
+        </div>
+        <div>
+          <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">หมวดหมู่ (เลือกโรงแรม = พักค้างคืน)</label>
+          <select id="es-cat" class="inp" onchange="onEditCatChange(this.value)"></select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label id="es-stay-lbl" style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">เวลาเที่ยว / พัก (นาที)</label>
+          <div style="display:flex;gap:5px;">
+            <input id="es-stay" class="inp" type="number" min="0" step="5" placeholder="0 = พักค้างคืน">
+            <button type="button" class="pill-btn pill-amb" style="height:35px;padding:0 9px;" onclick="document.getElementById('es-stay').value=0">🌙 ค้างคืน</button>
+          </div>
+        </div>
+        <div>
+          <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">ค่าที่พัก / ค่าใช้จ่าย (บาท)</label>
+          <input id="es-cost" class="inp" type="number" min="0" step="0.01" placeholder="0.00">
+        </div>
+      </div>
+
+      <div>
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">หมายเหตุ / รายละเอียด</label>
+        <input id="es-note" class="inp" type="text" placeholder="เช่น เช็กอินที่พัก + อาหารเช้า, แวะถ่ายรูป...">
+      </div>
+
+      <div>
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">ลิงก์หมุด Google Maps หรือ Place ID (วางเพื่อดึงพิกัดอัตโนมัติ)</label>
+        <input id="es-pid" class="inp" type="text" placeholder="วางลิงก์ Google Maps หรือเว้นว่าง..." oninput="parseEditMapUrl(this.value)">
+      </div>
+
+      <div class="grid3">
+        <div>
+          <label style="font-size:10.5px;color:#94a3b8;display:block;margin-bottom:2px;">Latitude</label>
+          <input id="es-lat" class="inp" type="number" step="any">
+        </div>
+        <div>
+          <label style="font-size:10.5px;color:#94a3b8;display:block;margin-bottom:2px;">Longitude</label>
+          <input id="es-lng" class="inp" type="number" step="any">
+        </div>
+        <div style="display:flex;flex-direction:column;justify-content:flex-end;">
+          <button type="button" class="btn btn-ghost" style="height:35px;color:#7dd3fc;" onclick="pickCoordForEdit()">📍 จิ้มแผนที่</button>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:4px;">
+        <button type="button" class="btn btn-ghost" onclick="closeEditStopModal()">ยกเลิก</button>
+        <button type="button" class="btn btn-amb" onclick="saveEditStop()">💾 บันทึกการแก้ไข</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT TRIP TITLE MODAL -->
+<div id="edit-trip-modal" class="voice-wrap hidden" onclick="if(event.target===this)closeEditTripTitleModal()">
+  <div class="voice-card" style="text-align:left;max-width:380px;">
+    <div style="font-weight:900;font-size:14px;color:#fcd34d;">✏️ แก้ไขชื่อทริป</div>
+    <input id="et-title-inp" class="inp" type="text" placeholder="ระบุชื่อทริป..." onkeydown="if(event.key==='Enter')saveEditTripTitle()">
+    <div class="grid2">
+      <button type="button" class="btn btn-ghost" onclick="closeEditTripTitleModal()">ยกเลิก</button>
+      <button type="button" class="btn btn-amb" onclick="saveEditTripTitle()">💾 บันทึกชื่อทริป</button>
+    </div>
+  </div>
+</div>
+
 <!-- TOAST NOTIFICATION -->
 <div id="toast" class="toast hidden">สำเร็จ</div>
 
@@ -523,7 +612,7 @@ a { color: inherit; text-decoration: none; }
     ['D1','วัดจันทร์ตะวันตก จ.พิษณุโลก','travel',16.8175,100.2541,60,0,'ChIJzZ6WSXC93zARW6Itt17V8oI','แวะไหว้พระมหาวิหารสมเด็จองค์ปฐมริมแม่น้ำน่าน'],
     ['D1','B2 พิษณุโลก พรีเมียร์ โฮเต็ล','hotel',16.8112,100.2658,0,1466.45,'ChIJrc7zmCu93zARV9n4ChzSO8M','เข้าพักผ่อนคืนแรก (1,466.45 บาท)'],
 
-    ['D2','Phulangcar Hostel + อาหารเช้า','hotel',19.3879,100.5256,60,3087.39,'ChIJWR46jrb51zARtUepn7IhPEE','เช็กอินที่พักภูลังกา พะเยา + ค่ำกินหมูกระทะ (3,087.39 บาท)'],
+    ['D2','Phulangcar Hostel + อาหารเช้า','hotel',19.3879,100.5256,0,3087.39,'ChIJWR46jrb51zARtUepn7IhPEE','เช็กอินที่พักภูลังกา พะเยา + ค่ำกินหมูกระทะ (3,087.39 บาท)'],
     ['D2','Magic Mountain Cafe ภูลังกา','travel',19.3892,100.5248,60,0,'ChIJqWC1HV_51zAR_7EZgJ5ppBA','ห่างกัน ~6 นาที ถ่ายรูปวิวผาช้างน้อยสวยๆ แล้วกลับที่พัก'],
 
     ['D3','วัดร่องขุ่น เชียงราย','travel',19.8242,99.7632,75,0,'ChIJD5RZzt-31zARo7esjg3V_Co','เช็กเอาต์จากภูลังกา แวะชมวัดร่องขุ่น'],
@@ -637,7 +726,7 @@ a { color: inherit; text-decoration: none; }
   // =========================================================================
   let trips = [], gearList = [], activeTripId = 'trip_north_69', activeDay = 'ALL';
   let currentTab = 'trip', sheetState = 'mid', mapStyleIdx = 0, showRoute = true;
-  let pickingMapCoord = false, draft = {};
+  let pickingMapCoord = false, editingStopIdx = -1, editDraft = null, draft = {};
   let voiceOn = true, checkin = null, lastVoice = null, audioCtx = null;
   let searchResults = [], searchMarkers = [];
   let map = null, tileLayer = null, refTileLayer = null, searchLayer = null, routeLayer = null, routeStopMarkers = {};
@@ -826,6 +915,12 @@ function jsonOut(obj) {
     if (!trips.some(t => t.id === activeTripId)) {
       activeTripId = trips[0].id;
     }
+    // Ensure hotel stops with default 60m on n4 normalize to overnight (0m) if untouched
+    trips.forEach(tr => {
+      (tr.stops || []).forEach(s => {
+        if (s.type === 'hotel' && s.uid === 'n4' && Number(s.stay) === 60) s.stay = 0;
+      });
+    });
 
     try {
       const gRaw = localStorage.getItem('meerang_simple_gear');
@@ -905,7 +1000,16 @@ function jsonOut(obj) {
     map.on('click', function(e) {
       if (!pickingMapCoord) return;
       const lt = Number(e.latlng.lat.toFixed(5)), ln = Number(e.latlng.lng.toFixed(5));
+      const mode = pickingMapCoord;
       window.cancelPickMode();
+      if (mode === 'edit' && editDraft) {
+        editDraft.lat = lt;
+        editDraft.lng = ln;
+        if (window.innerWidth < 960) window.setSheet('mid');
+        reopenEditStopFromDraft();
+        toast(`เลือกพิกัดใหม่ ${lt}, ${ln} แล้ว`);
+        return;
+      }
       draft.tLat = lt; draft.tLng = ln;
       window.switchTab('trip');
       const latEl = document.getElementById('ts-lat');
@@ -1334,9 +1438,10 @@ function jsonOut(obj) {
     if (!r) return;
     const daySel = document.getElementById('search-target-day')?.value || (activeDay !== 'ALL' ? activeDay : 'D1');
     const trip = getActiveTrip();
+    const cat = r.cat || 'travel';
     trip.stops.push({
-      uid: 'u' + Date.now(), day: daySel, name: r.name, type: r.cat || 'travel',
-      lat: r.lat, lng: r.lng, stay: 60, cost: 0, pid: r.pid || '', note: r.addr || ''
+      uid: 'u' + Date.now(), day: daySel, name: r.name, type: cat,
+      lat: r.lat, lng: r.lng, stay: cat === 'hotel' ? 0 : 60, cost: 0, pid: r.pid || '', note: r.addr || ''
     });
     activeDay = daySel;
     showRoute = true;
@@ -1353,6 +1458,7 @@ function jsonOut(obj) {
   function calcSchedule(trip) {
     let totalKm = 0, totalDriveMins = 0, totalCost = 0, prev = null, prevDep = 0;
     const stopsArr = trip.stops || [];
+    const dayKeys = Object.keys(DAY_META);
     const rows = stopsArr.map((st, idx) => {
       const day = st.day || 'D1';
       const stay = Math.max(0, Number(st.stay) || 0);
@@ -1387,16 +1493,28 @@ function jsonOut(obj) {
 
       const depM = arrM + stay;
       const warnM = depM - 5;
-      const isOrigin = (idx === 0 && stay === 0);
-      const isOvernight = (isLastOfDay && (st.type === 'hotel' || st.type === 'camp') && stay === 0);
-      const nextDayStart = (isLastOfDay && nextSt)
-        ? ((trip.starts && trip.starts[nextSt.day]) || DAY_META[nextSt.day]?.t || '08:00')
+      const isOrigin = (idx === 0 && stay === 0 && st.type !== 'hotel');
+      const isHotel = (st.type === 'hotel');
+      // Every hotel stop automatically counts as พักค้างคืน (isOvernight)
+      const isOvernight = isHotel || (isLastOfDay && st.type === 'camp' && stay === 0);
+
+      // Find next morning's departure time even if there's a nearby evening stop after hotel check-in
+      let nextDayKey = '';
+      for (let k = idx + 1; k < stopsArr.length; k++) {
+        if ((stopsArr[k].day || 'D1') !== day) { nextDayKey = stopsArr[k].day || ''; break; }
+      }
+      if (!nextDayKey) {
+        const dPos = dayKeys.indexOf(day);
+        if (dPos >= 0 && dPos < dayKeys.length - 1) nextDayKey = dayKeys[dPos + 1];
+      }
+      const nextDayStart = nextDayKey
+        ? ((trip.starts && trip.starts[nextDayKey]) || DAY_META[nextDayKey]?.t || '08:00')
         : '';
 
       totalCost += cost;
       prev = st; prevDep = depM;
       return {
-        idx, st, prevStop, isFirstOfDay, isLastOfDay, isOrigin, isOvernight, nextDayStart,
+        idx, st, prevStop, isFirstOfDay, isLastOfDay, isOrigin, isHotel, isOvernight, nextDayStart,
         isRoad, legKm, driveM, legStartStr, stay, cost,
         arr: toHHMM(arrM), dep: toHHMM(depM), warn: toHHMM(warnM),
         nextSt
@@ -1472,13 +1590,14 @@ function jsonOut(obj) {
             ${st.note ? `<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">${esc(st.note)}</div>` : ''}
           </div>
           <div style="display:flex;gap:3px;flex-shrink:0;" onclick="event.stopPropagation()">
-            <button type="button" class="pill-btn" style="height:24px;padding:0 6px;" onclick="moveTripStop(${r.idx},-1)">▲</button>
-            <button type="button" class="pill-btn" style="height:24px;padding:0 6px;" onclick="moveTripStop(${r.idx},1)">▼</button>
-            <button type="button" class="pill-btn" style="height:24px;padding:0 6px;color:#fca5a5;" onclick="delTripStop(${r.idx})">✕</button>
+            <button type="button" class="pill-btn" style="height:24px;padding:0 7px;color:#fcd34d;border-color:rgba(245,158,11,0.45);" onclick="openEditStopModal(${r.idx})" title="แก้ไขจุดนี้">✏️ แก้ไข</button>
+            <button type="button" class="pill-btn" style="height:24px;padding:0 6px;" onclick="moveTripStop(${r.idx},-1)" title="เลื่อนขึ้น">▲</button>
+            <button type="button" class="pill-btn" style="height:24px;padding:0 6px;" onclick="moveTripStop(${r.idx},1)" title="เลื่อนลง">▼</button>
+            <button type="button" class="pill-btn" style="height:24px;padding:0 6px;color:#fca5a5;" onclick="delTripStop(${r.idx})" title="ลบ">✕</button>
           </div>
         </div>
 
-        <!-- AUTO TIME SCHEDULE: เวลาถึง | เวลาเที่ยว | เวลาออก -->
+        <!-- AUTO TIME SCHEDULE: เวลาถึง | เวลาเที่ยว / พักค้างคืน | เวลาออก / เช็กเอาต์ -->
         <div class="time-grid" onclick="event.stopPropagation()">
           <div class="tbox" style="border-color:rgba(14,165,233,0.4);">
             <span class="tbox-lbl">${r.isOrigin ? '🟢 จุดออกเดินทาง' : '🟢 เวลาถึง <small style="color:#38bdf8;">(Auto)</small>'}</span>
@@ -1486,7 +1605,7 @@ function jsonOut(obj) {
           </div>
 
           <div class="tbox" style="border-color:rgba(245,158,11,0.45);">
-            <span class="tbox-lbl">${r.isOvernight ? '🌙 พักค้างคืน' : `🟡 เวลาเที่ยว (${fmtDur(r.stay)})`}</span>
+            <span class="tbox-lbl">${r.isOvernight ? (r.stay > 0 ? `🌙 พักค้างคืน (แวะ ${fmtDur(r.stay)})` : '🌙 พักค้างคืน') : `🟡 เวลาเที่ยว (${fmtDur(r.stay)})`}</span>
             <div style="display:flex;align-items:center;gap:4px;margin-top:2px;">
               <input type="number" min="0" step="5" value="${r.stay}" onchange="setStopStay(${r.idx},this.value)" style="width:54px;height:24px;background:#162033;border:1px solid #334155;border-radius:6px;text-align:center;color:#fcd34d;font-weight:900;font-size:12px;">
               <span style="font-size:10.5px;color:#cbd5e1;">นาที</span>
@@ -1494,8 +1613,9 @@ function jsonOut(obj) {
           </div>
 
           <div class="tbox" style="border-color:rgba(16,185,129,0.45);">
-            <span class="tbox-lbl">${r.isOvernight ? '🚀 เช็กเอาต์พรุ่งนี้' : '🚀 เวลาออก <small style="color:#34d399;">(Auto)</small>'}</span>
-            <span class="tbox-val" style="color:#6ee7b7;">${r.isOvernight ? (r.nextDayStart ? `${r.nextDayStart} น.` : 'จบทริป') : `${r.dep} น.`}</span>
+            <span class="tbox-lbl">${(r.isOvernight && (r.isLastOfDay || r.stay === 0)) ? '🚀 เช็กเอาต์พรุ่งนี้' : '🚀 เวลาออก <small style="color:#34d399;">(Auto)</small>'}</span>
+            <span class="tbox-val" style="color:#6ee7b7;">${(r.isOvernight && (r.isLastOfDay || r.stay === 0)) ? (r.nextDayStart ? `${r.nextDayStart} น.` : 'จบทริป') : `${r.dep} น.`}</span>
+            ${(r.isOvernight && !r.isLastOfDay) ? `<span style="font-size:9.5px;color:#93c5fd;margin-top:1px;">เที่ยวต่อวันนี้ ${r.dep} น.</span>` : ''}
           </div>
         </div>
 
@@ -1507,7 +1627,7 @@ function jsonOut(obj) {
           <a href="${esc(stopNavUrl(st))}" target="_blank" rel="noopener" class="pill-btn" style="height:24px;background:#4285F4;color:#fff;border-color:#60a5fa;">🗺️ หมุด Google Maps</a>
         </div>
 
-        ${(r.nextSt && !r.isLastOfDay) ? `<div onclick="event.stopPropagation()" style="margin-top:7px;padding:6px 8px;border-radius:9px;background:rgba(6,78,59,0.45);border:1px solid rgba(16,185,129,0.35);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        ${(r.nextSt && !r.isLastOfDay && !(r.isOvernight && r.stay === 0)) ? `<div onclick="event.stopPropagation()" style="margin-top:7px;padding:6px 8px;border-radius:9px;background:rgba(6,78,59,0.45);border:1px solid rgba(16,185,129,0.35);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <div style="font-size:11px;min-width:0;flex:1;">
             <span style="color:#fcd34d;font-weight:700;">🔔 เตือน ${r.warn} น. (ก่อนเวลาออก 5 นาที)</span>
             <div style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">➔ จุดต่อไป: <b>${esc(r.nextSt.name)}</b></div>
@@ -1536,6 +1656,7 @@ function jsonOut(obj) {
         <select class="inp" onchange="switchTrip(this.value)" style="font-weight:700;height:34px;">
           ${trips.map(t => `<option value="${t.id}" ${t.id === trip.id ? 'selected' : ''}>${esc(t.title)} (${t.stops.length} จุด)</option>`).join('')}
         </select>
+        <button type="button" class="pill-btn" style="height:34px;padding:0 10px;color:#fcd34d;border-color:rgba(245,158,11,0.45);" onclick="openEditTripTitleModal()" title="แก้ไขชื่อทริป">✏️</button>
         <button type="button" class="btn btn-em" style="width:auto;height:34px;white-space:nowrap;" onclick="createNewTrip()">+ ทริปใหม่</button>
       </div>
 
@@ -1674,19 +1795,169 @@ function jsonOut(obj) {
 
   window.delTripStop = function(idx) {
     const t = getActiveTrip(); t.stops.splice(idx, 1);
+    roadGeoCache = {};
     saveData(); updateTripCounters(); renderRouteOnMap(); renderTripPanel();
+  };
+
+  // =========================================================================
+  // 7.5 EDIT TRIP STOP & EDIT TRIP TITLE
+  // =========================================================================
+  function populateEditModalSelects(selDay, selCat) {
+    const dayEl = document.getElementById('es-day');
+    const catEl = document.getElementById('es-cat');
+    if (dayEl) {
+      dayEl.innerHTML = Object.keys(DAY_META).map(d =>
+        `<option value="${d}" ${d === selDay ? 'selected' : ''}>${DAY_META[d].f}</option>`
+      ).join('');
+    }
+    if (catEl) {
+      catEl.innerHTML = Object.keys(CATS).map(k =>
+        `<option value="${k}" ${k === selCat ? 'selected' : ''}>${CATS[k].emoji} ${CATS[k].label}</option>`
+      ).join('');
+    }
+  }
+
+  window.onEditCatChange = function(cat) {
+    const lbl = document.getElementById('es-stay-lbl');
+    const stayInp = document.getElementById('es-stay');
+    if (cat === 'hotel') {
+      if (stayInp) stayInp.value = 0;
+      if (lbl) lbl.textContent = '🌙 พักค้างคืน (0 = ค้างคืน หรือใส่เวลาแวะเช็กอินเป็นนาที)';
+    } else {
+      if (lbl) lbl.textContent = 'เวลาเที่ยว / พัก (นาที)';
+    }
+  };
+
+  window.openEditStopModal = function(idx) {
+    const t = getActiveTrip();
+    const st = t && t.stops[idx];
+    if (!st) return;
+    editingStopIdx = idx;
+    editDraft = null;
+    populateEditModalSelects(st.day || 'D1', st.type || 'travel');
+    document.getElementById('es-name').value = st.name || '';
+    document.getElementById('es-stay').value = Number(st.stay) || 0;
+    document.getElementById('es-cost').value = Number(st.cost) || 0;
+    document.getElementById('es-note').value = st.note || '';
+    document.getElementById('es-pid').value = st.pid || '';
+    document.getElementById('es-lat').value = st.lat ?? 13.7563;
+    document.getElementById('es-lng').value = st.lng ?? 100.5018;
+    window.onEditCatChange(st.type || 'travel');
+    document.getElementById('es-stay').value = Number(st.stay) || 0;
+    document.getElementById('edit-stop-modal').classList.remove('hidden');
+  };
+
+  function reopenEditStopFromDraft() {
+    if (!editDraft) return;
+    populateEditModalSelects(editDraft.day, editDraft.type);
+    document.getElementById('es-name').value = editDraft.name;
+    document.getElementById('es-stay').value = editDraft.stay;
+    document.getElementById('es-cost').value = editDraft.cost;
+    document.getElementById('es-note').value = editDraft.note;
+    document.getElementById('es-pid').value = editDraft.pid;
+    document.getElementById('es-lat').value = editDraft.lat;
+    document.getElementById('es-lng').value = editDraft.lng;
+    document.getElementById('edit-stop-modal').classList.remove('hidden');
+  }
+
+  window.closeEditStopModal = function() {
+    editingStopIdx = -1;
+    editDraft = null;
+    document.getElementById('edit-stop-modal').classList.add('hidden');
+  };
+
+  window.parseEditMapUrl = function(val) {
+    const p = parseCoordsOrUrl(val);
+    if (p) {
+      document.getElementById('es-lat').value = p.lat;
+      document.getElementById('es-lng').value = p.lng;
+      toast(`ดึงพิกัด ${p.lat}, ${p.lng} จากลิงก์แล้ว`);
+    }
+  };
+
+  window.pickCoordForEdit = function() {
+    editDraft = {
+      name: document.getElementById('es-name').value,
+      day: document.getElementById('es-day').value,
+      type: document.getElementById('es-cat').value,
+      stay: document.getElementById('es-stay').value,
+      cost: document.getElementById('es-cost').value,
+      note: document.getElementById('es-note').value,
+      pid: document.getElementById('es-pid').value,
+      lat: document.getElementById('es-lat').value,
+      lng: document.getElementById('es-lng').value
+    };
+    document.getElementById('edit-stop-modal').classList.add('hidden');
+    pickingMapCoord = 'edit';
+    if (window.innerWidth < 960) window.setSheet('low');
+    document.getElementById('pick-banner').classList.remove('hidden');
+  };
+
+  window.saveEditStop = function() {
+    const t = getActiveTrip();
+    if (!t || editingStopIdx < 0 || !t.stops[editingStopIdx]) return;
+    const nm = (document.getElementById('es-name').value || '').trim();
+    if (!nm) { toast('กรุณาระบุชื่อสถานที่', true); return; }
+
+    const st = t.stops[editingStopIdx];
+    const newCat = document.getElementById('es-cat').value || 'travel';
+    const lt = parseFloat(document.getElementById('es-lat').value);
+    const ln = parseFloat(document.getElementById('es-lng').value);
+
+    st.name = nm;
+    st.day = document.getElementById('es-day').value || st.day;
+    st.type = newCat;
+    st.stay = Math.max(0, parseInt(document.getElementById('es-stay').value, 10) || 0);
+    st.cost = Math.max(0, parseFloat(document.getElementById('es-cost').value) || 0);
+    st.note = (document.getElementById('es-note').value || '').trim();
+    st.pid = (document.getElementById('es-pid').value || '').trim();
+    if (!isNaN(lt)) st.lat = lt;
+    if (!isNaN(ln)) st.lng = ln;
+
+    roadGeoCache = {};
+    window.closeEditStopModal();
+    saveData();
+    updateTripCounters();
+    renderRouteOnMap();
+    renderTripPanel();
+    toast(`บันทึกการแก้ไข "${nm}" เรียบร้อย`);
+  };
+
+  window.openEditTripTitleModal = function() {
+    const t = getActiveTrip();
+    if (!t) return;
+    document.getElementById('et-title-inp').value = t.title || '';
+    document.getElementById('edit-trip-modal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('et-title-inp')?.focus(), 80);
+  };
+
+  window.closeEditTripTitleModal = function() {
+    document.getElementById('edit-trip-modal').classList.add('hidden');
+  };
+
+  window.saveEditTripTitle = function() {
+    const t = getActiveTrip();
+    const val = (document.getElementById('et-title-inp').value || '').trim();
+    if (!t || !val) { toast('กรุณาระบุชื่อทริป', true); return; }
+    t.title = val;
+    window.closeEditTripTitleModal();
+    saveData();
+    renderTripPanel();
+    toast('อัปเดตชื่อทริปเรียบร้อย');
   };
 
   window.startMapPick = function() {
     draft.tName = document.getElementById('ts-name')?.value || '';
-    pickingMapCoord = true;
+    pickingMapCoord = 'add';
     if (window.innerWidth < 960) window.setSheet('low');
     document.getElementById('pick-banner').classList.remove('hidden');
   };
 
   window.cancelPickMode = function() {
+    const wasEdit = (pickingMapCoord === 'edit');
     pickingMapCoord = false;
     document.getElementById('pick-banner').classList.add('hidden');
+    if (wasEdit && editDraft) reopenEditStopFromDraft();
   };
 
   window.addCustomTripStop = function() {
@@ -1694,19 +1965,22 @@ function jsonOut(obj) {
     if (!raw) { toast('กรุณาระบุชื่อจุดแวะ', true); return; }
     const parsed = parseCoordsOrUrl(raw);
     const t = getActiveTrip();
+    const cat = document.getElementById('ts-cat').value;
     const lt = parsed ? parsed.lat : parseFloat(document.getElementById('ts-lat').value);
     const ln = parsed ? parsed.lng : parseFloat(document.getElementById('ts-lng').value);
     t.stops.push({
       uid: 'u' + Date.now(),
       day: document.getElementById('ts-day').value,
       name: parsed ? parsed.name : raw,
-      type: document.getElementById('ts-cat').value,
+      type: cat,
       lat: isNaN(lt) ? 13.7563 : lt,
       lng: isNaN(ln) ? 100.5018 : ln,
-      stay: 60, cost: parseFloat(document.getElementById('ts-cost').value) || 0,
+      stay: cat === 'hotel' ? 0 : 60,
+      cost: parseFloat(document.getElementById('ts-cost').value) || 0,
       pid: raw.indexOf('http') === 0 ? raw : '', note: ''
     });
     draft = {};
+    roadGeoCache = {};
     saveData(); updateTripCounters(); renderRouteOnMap(); renderTripPanel();
     if (map && !isNaN(lt) && !isNaN(ln)) map.flyTo([lt, ln], 13);
     toast('เพิ่มจุดแวะลงทริปแล้ว');
