@@ -971,23 +971,47 @@ a { color: inherit; text-decoration: none; }
   let searchResults = [], searchMarkers = [], routeStopMarkers = {}, routeFetchToken = 0;
   let roadLegCache = {}, roadGeoCache = {};
   let voiceOn = true, checkin = null, lastVoice = null, audioCtx = null;
-  let gsheetCfg = { url: '', userKey: 'meerang69', autoSync: false, lastSync: '' };
+  let gsheetCfg = { url: '', userKey: 'meerang69', autoSync: false, lastSync: '', offMigrated: true };
   let gsheetSyncing = false, gsheetAutoTimer = null;
+
+  function formatSyncTimeLabel(rawVal) {
+    const s = String(rawVal || '').trim();
+    if (!s) return '';
+    const m = s.match(/(\d{1,2}:\d{2})/);
+    return m ? (m[1].padStart(5, '0') + ' น.') : s;
+  }
 
   function reopenEditStopFromDraft() {
     if (editingStopIdx >= 0) window.openEditStopModal(editingStopIdx);
   }
 
   const GAS_SCRIPT_TEMPLATE = `/**
+ * ============================================================================
  * MEERANG - Google Sheets Cloud Database (Google Apps Script)
+ * ============================================================================
+ * วิธีติดตั้ง / อัปเดต:
+ * 1. เปิดไฟล์ Google Sheets ที่ต้องการใช้เก็บข้อมูล
+ * 2. ไปที่เมนู ส่วนขยาย (Extensions) -> Apps Script
+ * 3. ลบโค้ดเดิมออกทั้งหมด แล้วนำโค้ดไฟล์นี้ไปวางแทนที่ กดบันทึก (Ctrl+S)
+ * 4. กดปุ่ม "ทำให้ใช้งานได้" (Deploy) -> "จัดการการทำให้ใช้งานได้" (Manage deployments)
+ *    กดไอคอนแก้ไข (✏️) -> เลือกรุ่น (Version) เป็น "รุ่นใหม่ (New version)" -> กด Deploy
+ * ============================================================================
  */
 function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('⚡ MEERANG')
       .addItem('💾 ซิงค์การแก้ไขจากตาราง Trip_Stops_View เข้าแอป', 'menuSaveViewToDb')
+      .addItem('📍 อัปเดตพิกัดจากลิงก์ Google Maps ทั้งหมด', 'menuForceResolveAllLinks')
       .addToUi();
   } catch (e) {}
+}
+
+function formatSheetTimestamp_(val) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  }
+  return String(val || '');
 }
 
 function doGet(e) {
@@ -1027,21 +1051,22 @@ function doGet(e) {
         if (String(rows[i][0]).trim() === userKey) {
           var tripsData = [];
           var gearData = [];
+          var updatedStr = formatSheetTimestamp_(rows[i][1]);
 
           try { tripsData = JSON.parse(rows[i][4] || '[]'); } catch (parseErr1) { tripsData = []; }
           try { gearData = JSON.parse(rows[i][5] || '[]'); } catch (parseErr2) { gearData = []; }
 
           var changedFromView = mergeViewSheetEditsIntoTrips_(ss, userKey, tripsData);
           if (changedFromView) {
-            var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
-            dbSheet.getRange(i + 1, 2).setValue(nowStr);
+            updatedStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+            dbSheet.getRange(i + 1, 2).setValue(updatedStr);
             dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(tripsData));
           }
 
           return createJsonResponse({
             ok: true,
             found: true,
-            updatedAt: String(rows[i][1] || ''),
+            updatedAt: updatedStr,
             activeTripId: String(rows[i][2] || ''),
             trips: tripsData,
             gearList: gearData
@@ -1545,7 +1570,7 @@ function menuSaveViewToDb() {
   var dbRows = dbSheet.getDataRange().getValues();
 
   for (var i = 1; i < dbRows.length; i++) {
-    var userKey = String(dbRows[i][0] || '').trim();
+    var userKey = String(dbRows[i][0]).trim();
     if (!userKey) continue;
     var trips = [];
     try { trips = JSON.parse(dbRows[i][4] || '[]'); } catch (e) { trips = []; }
@@ -1560,6 +1585,39 @@ function menuSaveViewToDb() {
 
   try {
     ss.toast('ซิงค์ข้อมูลและลิงก์ Google Maps จากตาราง Trip_Stops_View เรียบร้อย!', '⚡ MEERANG');
+  } catch (e) {}
+}
+
+function menuForceResolveAllLinks() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var dbSheet = ss.getSheetByName('Trips_DB');
+  if (!dbSheet) return;
+
+  var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  var dbRows = dbSheet.getDataRange().getValues();
+
+  for (var i = 1; i < dbRows.length; i++) {
+    var userKey = String(dbRows[i][0]).trim();
+    if (!userKey) continue;
+    var trips = [];
+    try { trips = JSON.parse(dbRows[i][4] || '[]'); } catch (e) { trips = []; }
+
+    mergeViewSheetEditsIntoTrips_(ss, userKey, trips);
+    for (var t = 0; t < trips.length; t++) {
+      var stops = (trips[t] && Array.isArray(trips[t].stops)) ? trips[t].stops : [];
+      for (var s = 0; s < stops.length; s++) {
+        if (stops[s]) stops[s]._resolvedV2 = '';
+      }
+    }
+    autoResolvePendingLinks_(trips);
+
+    dbSheet.getRange(i + 1, 2).setValue(nowStr);
+    dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(trips));
+    updateReadableStopsSheet(ss, userKey, trips, nowStr);
+  }
+
+  try {
+    ss.toast('อัปเดตพิกัดหมุดจริงจากลิงก์ Google Maps ทุกจุดเรียบร้อย!', '⚡ MEERANG');
   } catch (e) {}
 }
 
@@ -1810,7 +1868,15 @@ function createJsonResponse(obj) {
       if (gsRaw) {
         const parsedGs = JSON.parse(gsRaw);
         if (parsedGs && typeof parsedGs === 'object') {
-          gsheetCfg = Object.assign({ url: '', userKey: 'meerang69', autoSync: false, lastSync: '' }, parsedGs);
+          gsheetCfg = Object.assign({ url: '', userKey: 'meerang69', autoSync: false, lastSync: '', offMigrated: false }, parsedGs);
+          if (!gsheetCfg.offMigrated) {
+            gsheetCfg.autoSync = false;
+            gsheetCfg.offMigrated = true;
+          }
+          if (gsheetCfg.lastSync) {
+            gsheetCfg.lastSync = formatSyncTimeLabel(gsheetCfg.lastSync);
+          }
+          try { localStorage.setItem('meerang_gsheet_cfg_v1', JSON.stringify(gsheetCfg)); } catch (e) {}
         }
       }
     } catch (e) {}
@@ -3855,7 +3921,7 @@ function createJsonResponse(obj) {
   window.openGSheetModal = function() {
     document.getElementById('gs-url-inp').value = gsheetCfg.url || '';
     document.getElementById('gs-key-inp').value = gsheetCfg.userKey || 'meerang69';
-    document.getElementById('gs-auto-inp').checked = gsheetCfg.autoSync !== true;
+    document.getElementById('gs-auto-inp').checked = (gsheetCfg.autoSync === true);
     document.getElementById('gs-script-box').textContent = GAS_SCRIPT_TEMPLATE;
     updateGSheetTopBadge();
     document.getElementById('gsheet-modal').classList.remove('hidden');
@@ -3915,7 +3981,7 @@ function createJsonResponse(obj) {
           if (Array.isArray(data.gearList) && data.gearList.length) gearList = data.gearList;
           if (data.activeTripId && trips.some(t => t.id === data.activeTripId)) activeTripId = data.activeTripId;
           else activeTripId = trips[0].id;
-          gsheetCfg.lastSync = String(data.updatedAt || '').slice(11, 16) || 'สำเร็จ';
+          gsheetCfg.lastSync = formatSyncTimeLabel(data.updatedAt) || 'สำเร็จ';
           saveData(true);
           saveGSheetCfg();
           updateTripCounters();
