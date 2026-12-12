@@ -1246,12 +1246,12 @@
     const MAP_STYLES = [
       {
         label: '☀️ โหมดสว่าง (Google)',
-        url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+        url: 'https://mt1.google.com/vt/lyrs=m&hl=th&x={x}&y={y}&z={z}',
         attr: '© Google Maps'
       },
       {
         label: '🛰️ ดาวเทียม (Google)',
-        url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+        url: 'https://mt1.google.com/vt/lyrs=y&hl=th&x={x}&y={y}&z={z}',
         attr: '© Google Satellite'
       },
       {
@@ -1344,7 +1344,9 @@
     let showTripTools = false;
     let voiceAlertEnabled = true;
     let collapsedDays = {};
-    let legCache = {}; // key: "lat1,lng1|lat2,lng2" -> { km, mins, coords }
+    let legCache = {}; // key: "lat1,lng1|lat2,lng2" -> { km, mins }
+    let chunkRouteCache = {}; // cache เส้นทางถนนจริงแต่ละช่วงเพื่อความรวดเร็ว
+    let routeRenderSeq = 0; // ป้องกันเส้นทางเก่าทับเส้นทางใหม่ขณะโหลด
 
     // Default autoSync = false (Unchecked as requested)
     let gsheetCfg = {
@@ -1758,36 +1760,75 @@
 
     async function fetchRoadRouteForStops(validStops) {
       if (validStops.length < 2) return null;
-      const coordStr = validStops.map(x => `${x.st.lng.toFixed(5)},${x.st.lat.toFixed(5)}`).join(';');
-      try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=false`;
-        const resp = await fetch(url);
-        if (!resp.ok) return null;
-        const data = await resp.json();
-        if (data && data.code === 'Ok' && data.routes && data.routes[0]) {
-          const rt = data.routes[0];
-          const legs = rt.legs || [];
-          let updatedCache = false;
-          for (let i = 0; i < legs.length && i < validStops.length - 1; i++) {
-            const a = validStops[i].st;
-            const b = validStops[i + 1].st;
-            const key = `${a.lat.toFixed(5)},${a.lng.toFixed(5)}|${b.lat.toFixed(5)},${b.lng.toFixed(5)}`;
-            const km = Number((legs[i].distance / 1000).toFixed(1));
-            const mins = Math.max(2, Math.round(legs[i].duration / 60));
-            if (!legCache[key] || legCache[key].mins !== mins) {
-              legCache[key] = { km, mins };
-              updatedCache = true;
-            }
-          }
-          if (updatedCache) renderTripPanel(true);
-          return rt.geometry.coordinates.map(c => [c[1], c[0]]);
+
+      // แบ่งช่วงละไม่เกิน 15 จุด (เชื่อมจุดรอยต่อให้ต่อเนื่อง) เพื่อรองรับทริปที่มี 34 จุดหรือมากกว่าได้ไม่ติดลิมิต
+      const CHUNK_SIZE = 15;
+      const chunks = [];
+      for (let i = 0; i < validStops.length - 1; i += (CHUNK_SIZE - 1)) {
+        const slice = validStops.slice(i, Math.min(i + CHUNK_SIZE, validStops.length));
+        if (slice.length >= 2) chunks.push(slice);
+      }
+
+      const allCoords = [];
+      let updatedCache = false;
+      let hasAnyRealRoad = false;
+
+      for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
+        const chunk = chunks[cIdx];
+        const coordStr = chunk.map(x => `${x.st.lng.toFixed(5)},${x.st.lat.toFixed(5)}`).join(';');
+
+        if (chunkRouteCache[coordStr]) {
+          const cached = chunkRouteCache[coordStr];
+          cached.coords.forEach((pt, idx) => {
+            if (allCoords.length === 0 || idx > 0) allCoords.push(pt);
+          });
+          hasAnyRealRoad = true;
+          continue;
         }
-      } catch (e) {}
-      return null;
+
+        try {
+          const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=false`;
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error('OSRM HTTP ' + resp.status);
+          const data = await resp.json();
+
+          if (data && data.code === 'Ok' && data.routes && data.routes[0]) {
+            const rt = data.routes[0];
+            const legs = rt.legs || [];
+            for (let i = 0; i < legs.length && i < chunk.length - 1; i++) {
+              const a = chunk[i].st;
+              const b = chunk[i + 1].st;
+              const key = `${a.lat.toFixed(5)},${a.lng.toFixed(5)}|${b.lat.toFixed(5)},${b.lng.toFixed(5)}`;
+              const km = Number((legs[i].distance / 1000).toFixed(1));
+              const mins = Math.max(2, Math.round(legs[i].duration / 60));
+              if (!legCache[key] || legCache[key].mins !== mins) {
+                legCache[key] = { km, mins };
+                updatedCache = true;
+              }
+            }
+            const segCoords = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+            chunkRouteCache[coordStr] = { coords: segCoords };
+            segCoords.forEach((pt, idx) => {
+              if (allCoords.length === 0 || idx > 0) allCoords.push(pt);
+            });
+            hasAnyRealRoad = true;
+            continue;
+          }
+        } catch (e) {}
+
+        // กรณีช่วงใดดึงถนนไม่สำเร็จ ให้เชื่อมต่อด้วยพิกัดตรงเฉพาะช่วงนั้นเพื่อไม่ให้เส้นขาด
+        chunk.forEach((x, idx) => {
+          if (allCoords.length === 0 || idx > 0) allCoords.push([x.st.lat, x.st.lng]);
+        });
+      }
+
+      if (updatedCache) renderTripPanel(true);
+      return hasAnyRealRoad && allCoords.length > 1 ? allCoords : null;
     }
 
     async function renderRouteOnMap(shouldFit) {
       if (!map || !routeLayer || !markerLayer) return;
+      const mySeq = ++routeRenderSeq;
       routeLayer.clearLayers();
       markerLayer.clearLayers();
 
@@ -1814,30 +1855,41 @@
         bounds.push([st.lat, st.lng]);
       });
 
-      if (showRoute && validStops.length >= 2) {
-        const fallbackLine = L.polyline(bounds, {
-          color: '#3b82f6',
-          weight: 4,
-          opacity: 0.65,
-          dashArray: '6, 8'
-        }).addTo(routeLayer);
-
-        if (validStops.length <= 25) {
-          const roadCoords = await fetchRoadRouteForStops(validStops);
-          if (roadCoords && roadCoords.length > 1) {
-            routeLayer.removeLayer(fallbackLine);
-            L.polyline(roadCoords, {
-              color: '#3b82f6',
-              weight: 5,
-              opacity: 0.9
-            }).addTo(routeLayer);
-          }
-        }
-      }
-
       if (shouldFit && bounds.length > 0) {
         if (bounds.length === 1) map.setView(bounds[0], 13);
         else map.fitBounds(bounds, { padding: [36, 36] });
+      }
+
+      if (showRoute && validStops.length >= 2) {
+        // แสดงเส้นประชั่วคราวระหว่างกำลังดึงเส้นทางถนนจริง
+        const fallbackLine = L.polyline(bounds, {
+          color: '#3b82f6',
+          weight: 4,
+          opacity: 0.45,
+          dashArray: '6, 8'
+        }).addTo(routeLayer);
+
+        const roadCoords = await fetchRoadRouteForStops(validStops);
+        if (mySeq !== routeRenderSeq) return; // มีการสั่งวาดใหม่แทรกเข้ามาแล้ว
+
+        if (roadCoords && roadCoords.length > 1) {
+          routeLayer.removeLayer(fallbackLine);
+          // วาดเส้นถนนจริงสไตล์ Google Maps (เส้นขอบน้ำเงินเข้ม + เส้นในสีฟ้า Google)
+          L.polyline(roadCoords, {
+            color: '#1d4ed8',
+            weight: 8,
+            opacity: 0.85,
+            lineJoin: 'round',
+            lineCap: 'round'
+          }).addTo(routeLayer);
+          L.polyline(roadCoords, {
+            color: '#4285F4',
+            weight: 4.5,
+            opacity: 1,
+            lineJoin: 'round',
+            lineCap: 'round'
+          }).addTo(routeLayer);
+        }
       }
     }
 
