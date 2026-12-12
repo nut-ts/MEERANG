@@ -275,7 +275,7 @@ a { color: inherit; text-decoration: none; }
       </button>
 
       <button type="button" id="top-btn-trip" class="pill-btn pill-amb desktop-only active-mode" onclick="switchTab('trip')">
-        🧭 ทริปของฉัน (<span id="top-trip-cnt">34</span>)
+        🧭 ทริปของฉัน (<span id="top-trip-cnt">4</span>)
       </button>
 
       <button type="button" id="top-btn-gsheet" class="pill-btn" style="margin-left:auto;border-color:rgba(16,185,129,0.45);color:#6ee7b7;" onclick="openGSheetModal()">
@@ -341,7 +341,7 @@ a { color: inherit; text-decoration: none; }
           🔍 ค้นหาสถานที่
         </button>
         <button type="button" id="ptab-trip" class="ptab active-trip" onclick="switchTab('trip')">
-          🧭 ทริปของฉัน (<span id="panel-trip-cnt">34</span>)
+          🧭 ทริปของฉัน (<span id="panel-trip-cnt">4</span>)
         </button>
       </div>
 
@@ -394,7 +394,7 @@ a { color: inherit; text-decoration: none; }
       🔍 ค้นหาสถานที่
     </button>
     <button type="button" id="bnav-trip" class="nav-item active-amb" onclick="switchTab('trip')">
-      🧭 ทริปของฉัน (<span id="mob-trip-cnt">34</span>)
+      🧭 ทริปของฉัน (<span id="mob-trip-cnt">4</span>)
     </button>
   </nav>
 </div>
@@ -656,7 +656,7 @@ a { color: inherit; text-decoration: none; }
       </div>
       <div>
         <label style="font-size:11px;color:#cbd5e1;font-weight:700;display:block;margin-bottom:3px;">รายละเอียด / เส้นทางของวัน</label>
-        <input id="ed-title-inp" class="inp" type="text" placeholder="เช่น ระยอง → พิษณุโลก">
+        <input id="ed-title-inp" class="inp" type="text" placeholder="เช่น กรุงเทพ → ระยอง">
       </div>
       <div class="grid2" style="margin-top:4px;">
         <button type="button" class="btn btn-ghost" onclick="closeEditSingleDayModal()">ยกเลิก</button>
@@ -731,6 +731,20 @@ a { color: inherit; text-decoration: none; }
   </div>
 </div>
 
+<!-- ALL-DAY GOOGLE MAPS NAVIGATION MODAL -->
+<div id="day-nav-modal" class="voice-wrap hidden" onclick="if(event.target===this)closeDayNavModal()">
+  <div class="gs-modal-card" style="max-width:460px;border-color:var(--amb);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div>
+        <div style="font-weight:900;font-size:14px;color:#fcd34d;">🚀 นำทางทั้งวันด้วย Google Maps</div>
+        <div id="dn-sub-status" style="font-size:11px;color:#94a3b8;">เลือกวันและจุดเริ่มต้นเพื่อเปิดเส้นทางแวะครบทุกจุด</div>
+      </div>
+      <button type="button" class="pill-btn" style="height:28px;padding:0 9px;color:#fca5a5;" onclick="closeDayNavModal()">✕ ปิด</button>
+    </div>
+    <div id="dn-days-box" style="display:flex;flex-direction:column;gap:8px;max-height:68dvh;overflow-y:auto;padding-right:2px;"></div>
+  </div>
+</div>
+
 <!-- TOAST NOTIFICATION -->
 <div id="toast" class="toast hidden">สำเร็จ</div>
 
@@ -773,105 +787,33 @@ a { color: inherit; text-decoration: none; }
   ];
 
   // =========================================================================
-  // 2. PRELOADED TRIP: "ทริปเหนือ 69 (25 ธ.ค. 2569 – 1 ม.ค. 2570)" (34 STOPS)
+  // 2. PRELOADED SAMPLE TRIP: "ทริปตัวอย่าง กรุงเทพ - ระยอง (1 วัน)"
   // =========================================================================
-  const N69_DATA = [
-    ['D1','บ้าน I Style on hill ระยอง','home',12.7300,101.2042,0,0,'ChIJo1jsIef7AjERhWEffOfpvu0','ออกจากบ้าน หมู่บ้าน ไอ สไตล์ ออน ฮิลล์ (ทับมา ระยอง) มุ่งหน้าพิษณุโลก'],
-    ['D1','วัดจันทร์ตะวันตก จ.พิษณุโลก','travel',16.8175,100.2541,60,0,'ChIJzZ6WSXC93zARW6Itt17V8oI','แวะไหว้พระมหาวิหารสมเด็จองค์ปฐมริมแม่น้ำน่าน'],
-    ['D1','B2 พิษณุโลก พรีเมียร์ โฮเต็ล','hotel',16.8112,100.2658,0,1466.45,'ChIJrc7zmCu93zARV9n4ChzSO8M','เข้าพักผ่อนคืนแรก (1,466.45 บาท)'],
-
-    ['D2','Phulangcar Hostel + อาหารเช้า','hotel',19.3879,100.5256,0,3087.39,'ChIJWR46jrb51zARtUepn7IhPEE','เช็กอินที่พักภูลังกา พะเยา + ค่ำกินหมูกระทะ (3,087.39 บาท)'],
-    ['D2','Magic Mountain Cafe ภูลังกา','travel',19.3892,100.5248,60,0,'ChIJqWC1HV_51zAR_7EZgJ5ppBA','ห่างกัน ~6 นาที ถ่ายรูปวิวผาช้างน้อยสวยๆ แล้วกลับที่พัก'],
-
-    ['D3','วัดร่องขุ่น เชียงราย','travel',19.8242,99.7632,75,0,'ChIJD5RZzt-31zARo7esjg3V_Co','เช็กเอาต์จากภูลังกา แวะชมวัดร่องขุ่น'],
-    ['D3','แวะ 7-Eleven ปากทางขึ้นดอยอ่างขาง','sleep',19.7408,99.1326,25,0,'','แวะซื้อเสบียงให้ครบถ้วนก่อนขึ้นดอยอ่างขาง'],
-    ['D3','จุดชมวิวม่อนสน ดอยอ่างขาง','camp',19.9126,99.0425,0,0,'ChIJr4niAarP0DARMKz9mrKTpxE','ขึ้นดอย กางเต็นท์นอนจุดชมวิวม่อนสน'],
-
-    ['D4','จุดชมวิวทะเลหมอก & สวนดอกไม้ ดอยอ่างขาง','travel',19.9038,99.0405,413,0,'ChIJh0Tm8azP0DARheTkduYCAVg','ชมทะเลหมอก สวนดอกไม้ และมื้อเที่ยง (13:00 น. ลงดอย)'],
-    ['D4','ไอดิน กลิ่นจันทร์ แม่ก๋าย + อาหารเช้า','hotel',19.2245,98.8542,0,2750.00,'ChIJx8hYxllz2jAR8fmAkxU4Xwo','เช็กอินที่พักแม่แตง (2,750 บาท) ค่ำกินหมูกระทะ พักผ่อน'],
-
-    ['D5','1. วัดพระธาตุดอยสุเทพราชวรวิหาร','travel',18.8049,98.9215,45,0,'ChIJtd3x37U52jARIX7FrlxMhp0','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 1)'],
-    ['D5','2. วัดผาลาด (สกิทาคามี)','travel',18.7986,98.9344,35,0,'ChIJ66D0IBo62jARiGi7NFub710','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 2)'],
-    ['D5','3. วัดอุโมงค์ สวนพุทธธรรม','travel',18.7834,98.9513,35,0,'ChIJnWhAb3A62jARWVBZnaOa7-0','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 3)'],
-    ['D5','4. วัดสวนดอก','travel',18.7882,98.9678,30,0,'ChIJ61iS53062jARdlXpw3EiusM','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 4)'],
-    ['D5','5. วัดพระสิงห์วรมหาวิหาร','travel',18.7886,98.9818,30,0,'ChIJbyRKbps62jAR6VTNF-fZVpY','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 5)'],
-    ['D5','6. วัดอินทขีลสะดือเมือง','travel',18.7902,98.9873,20,0,'ChIJR1tmCJk62jARIksfmbHieoo','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 6)'],
-    ['D5','7. วัดเจดีย์หลวงวรวิหาร','travel',18.7869,98.9866,35,0,'ChIJFRQRM5k62jARuqhLBJpw91w','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 7)'],
-    ['D5','8. วัดศรีสุพรรณ (พระอุโบสถเงิน)','travel',18.7795,98.9839,30,0,'ChIJ81yeUHYw2jARY_cUFjY3Yxk','ไหว้พระ 9 วัดเชียงใหม่ (วัดที่ 8)'],
-    ['D5','9. วัดศรีดอนมูล (สารภี)','travel',18.7052,99.0418,35,0,'ChIJBdWf6osu2jAR4sJ1W91C2xg','ครบ 9 วัดเชียงใหม่ (วัดที่ 9)'],
-    ['D5','ภิรมย์ แอท บ้านทองจายา (Bhirom at Baan Thongjaya)','hotel',18.7582,98.9624,0,2166.94,'ChIJxZWBxWc32jARX2CY2cxVbJg','เข้าที่พัก **ไม่มีอาหารเช้า (2,166.94 บาท)'],
-
-    ['D6','วัดพระธาตุดอยคำ','travel',18.7595,98.9185,60,0,'ChIJ2ZcVCjY32jARe1S2KiDFHNc','ไหว้หลวงพ่อทันใจ ชมวิวเมืองเชียงใหม่'],
-    ['D6','วัดต้นเกว๋น (วัดอินทราวาส)','travel',18.7225,98.9261,75,0,'ChIJW09BozIx2jARAnFQUvNKXHE','ถ่ายชุดล้านนา ศาลาจัตุรมุขไม้โบราณ'],
-    ['D6','ผาช่อ อุทยานแห่งชาติแม่วาง','camp',18.5328,98.7652,0,0,'ChIJuxXwoPuz2zARahye_uS5PWg','ชมผาช่อ และกางเต็นท์นอนในอุทยานฯ'],
-
-    ['D7','วัดพิพัฒน์มงคล อ.ทุ่งเสลี่ยม สุโขทัย','travel',17.3198,99.5582,60,0,'ChIJ2UnjT8fs3jARWO8yWf1fx8g','แวะไหว้พระทองคำโบราณ อ.ทุ่งเสลี่ยม'],
-    ['D7','อุทยานประวัติศาสตร์สุโขทัย','travel',17.0175,99.7032,20,0,'ChIJARQL9DZY3jAR5sfZX3719ng','จุดเริ่มต้นเข้าชมเมืองเก่าสุโขทัย'],
-    ['D7','1. วัดพระพายหลวง (ปรางค์ศิลปะขอม)','travel',17.0289,99.7018,30,0,'ChIJI4RkO0dY3jARuKQaD0jN7Ug','เมืองเก่าสุโขทัย จุดที่ 1'],
-    ['D7','2. วัดศรีชุม (พระอจนะ พระพุทธรูปยิ้ม)','travel',17.0268,99.6934,35,0,'ChIJFeIFU0RY3jARj5TF1Vcd-aM','เมืองเก่าสุโขทัย จุดที่ 2'],
-    ['D7','3. วัดสระศรี (วัดกลางน้ำ)','travel',17.0195,99.7015,25,0,'ChIJAb-nLDZY3jARLNc-K5LZKSo','เมืองเก่าสุโขทัย จุดที่ 3'],
-    ['D7','4. วัดตระพังเงิน (เจดีย์ริมสระ)','travel',17.0172,99.6998,25,0,'ChIJ27bSGkpY3jARt9fvfqYX4gg','เมืองเก่าสุโขทัย จุดที่ 4'],
-    ['D7','5. วัดมหาธาตุ สุโขทัย (เจดีย์ดอกบัวตูม)','travel',17.0177,99.7036,40,0,'ChIJrZB6nDZY3jARBA19KxN4GGY','เมืองเก่าสุโขทัย จุดที่ 5'],
-    ['D7','6. วัดศรีสวาย (ปรางค์ 3 องค์)','travel',17.0143,99.7026,25,0,'ChIJ67ZAoDVY3jAR1AnaIvXwjv0','เมืองเก่าสุโขทัย จุดที่ 6'],
-    ['D7','Tharaburi Resort Sukhothai + อาหารเช้า','hotel',17.0148,99.7185,0,3430.32,'ChIJVVVVVRVY3jAR2b3gCAXe5PA','เข้าที่พักเคานต์ดาวน์ + อาหารเช้า (3,430.32 บาท)'],
-
-    ['D8','วัดจันทาราม (วัดท่าซุง) จ.อุทัยธานี','travel',15.3298,100.0754,120,0,'ChIJidwYwHCv4TAR2IPL9r8XWSk','ชมวิหารแก้ว 100 เมตร / สังขารหลวงพ่อฤาษีลิงดำ'],
-    ['D8','จุดกางเต็นท์ จ.สระบุรี (มวกเหล็ก/เจ็ดคต)','camp',14.5285,101.1422,0,0,'','เดินทางต่อไป จ.สระบุรี กางเต็นท์นอนพักผ่อน']
+  const SAMPLE_BKK_RYG_DATA = [
+    ['D1', 'จุดเริ่มต้น กรุงเทพมหานคร', 'home', 13.7649, 100.5383, 0, 0, '', 'ออกเดินทางจากกรุงเทพฯ ใช้มอเตอร์เวย์สาย 7 มุ่งหน้า จ.ระยอง'],
+    ['D1', 'จุดพักรถมอเตอร์เวย์ บางปะกง (Service Area)', 'sleep', 13.5451, 100.9856, 25, 0, '', 'แวะพักรถ ดื่มกาแฟ และเข้าห้องน้ำระหว่างทาง'],
+    ['D1', 'หาดแหลมเจริญ จ.ระยอง', 'travel', 12.6606, 101.2581, 75, 0, '', 'แวะพักผ่อน ถ่ายรูปและคาเฟ่ริมชายหาดแหลมเจริญ'],
+    ['D1', 'อุทยานแห่งชาติเขาแหลมหญ้า จ.ระยอง', 'travel', 12.5858, 101.4184, 90, 0, '', 'เดินสะพานไม้ชมวิวทะเลระยองและจุดชมวิวริมผา']
   ];
 
-  // Verified Google Maps Driving Distances (km) & Durations (mins) for each consecutive leg
+  // Verified Google Maps Driving Distances (km) & Durations (mins) for Bangkok -> Rayong
   const GMAPS_VERIFIED_LEGS = {
-    '12.7300,101.2042->16.8175,100.2541': { km: 510.0, mins: 400 }, // บ้าน I Style on hill ระยอง -> วัดจันทร์ตะวันตก พิษณุโลก (6 ชม. 40 น.)
-    '16.8175,100.2541->16.8112,100.2658': { km: 4.3,   mins: 10  }, // วัดจันทร์ตะวันตก -> B2 พิษณุโลก (10 น.)
-    '16.8112,100.2658->19.3879,100.5256': { km: 318.0, mins: 285 }, // B2 พิษณุโลก -> Phulangcar Hostel ภูลังกา (4 ชม. 45 น.)
-    '19.3879,100.5256->19.3892,100.5248': { km: 2.1,   mins: 6   }, // Phulangcar -> Magic Mountain Cafe (6 น.)
-    '19.3892,100.5248->19.8242,99.7632':  { km: 128.0, mins: 135 }, // ภูลังกา -> วัดร่องขุ่น เชียงราย (2 ชม. 15 น.)
-    '19.8242,99.7632->19.7408,99.1326':   { km: 118.0, mins: 135 }, // วัดร่องขุ่น -> 7-11 ปากทางอ่างขาง (2 ชม. 15 น.)
-    '19.7408,99.1326->19.9126,99.0425':   { km: 25.5,  mins: 45  }, // ปากทางอ่างขาง -> ม่อนสน ดอยอ่างขาง (45 น.)
-    '19.9126,99.0425->19.9038,99.0405':   { km: 2.8,   mins: 7   }, // ม่อนสน -> จุดชมวิว/สวนดอกไม้อ่างขาง (7 น.)
-    '19.9038,99.0405->19.2245,98.8542':   { km: 134.0, mins: 175 }, // ดอยอ่างขาง -> ไอดิน กลิ่นจันทร์ แม่แตง (2 ชม. 55 น.)
-    '19.2245,98.8542->18.8049,98.9215':   { km: 68.5,  mins: 100 }, // แม่ก๋าย แม่แตง -> วัดพระธาตุดอยสุเทพ (1 ชม. 40 น.)
-    '18.8049,98.9215->18.7986,98.9344':   { km: 4.6,   mins: 10  }, // ดอยสุเทพ -> วัดผาลาด (10 น.)
-    '18.7986,98.9344->18.7834,98.9513':   { km: 9.4,   mins: 18  }, // วัดผาลาด -> วัดอุโมงค์ (18 น.)
-    '18.7834,98.9513->18.7882,98.9678':   { km: 3.6,   mins: 10  }, // วัดอุโมงค์ -> วัดสวนดอก (10 น.)
-    '18.7882,98.9678->18.7886,98.9818':   { km: 2.1,   mins: 8   }, // วัดสวนดอก -> วัดพระสิงห์ (8 น.)
-    '18.7886,98.9818->18.7902,98.9873':   { km: 0.9,   mins: 5   }, // วัดพระสิงห์ -> วัดอินทขีลสะดือเมือง (5 น.)
-    '18.7902,98.9873->18.7869,98.9866':   { km: 0.5,   mins: 3   }, // วัดอินทขีล -> วัดเจดีย์หลวง (3 น.)
-    '18.7869,98.9866->18.7795,98.9839':   { km: 1.8,   mins: 8   }, // วัดเจดีย์หลวง -> วัดศรีสุพรรณ (8 น.)
-    '18.7795,98.9839->18.7052,99.0418':   { km: 13.5,  mins: 25  }, // วัดศรีสุพรรณ -> วัดศรีดอนมูล สารภี (25 น.)
-    '18.7052,99.0418->18.7582,98.9624':   { km: 13.8,  mins: 24  }, // วัดศรีดอนมูล -> ภิรมย์ แอท บ้านทองจายา (24 น.)
-    '18.7582,98.9624->18.7595,98.9185':   { km: 6.8,   mins: 16  }, // บ้านทองจายา -> วัดพระธาตุดอยคำ (16 น.)
-    '18.7595,98.9185->18.7225,98.9261':   { km: 8.4,   mins: 17  }, // ดอยคำ -> วัดต้นเกว๋น (17 น.)
-    '18.7225,98.9261->18.5328,98.7652':   { km: 45.2,  mins: 65  }, // วัดต้นเกว๋น -> ผาช่อ แม่วาง (1 ชม. 5 น.)
-    '18.5328,98.7652->17.3198,99.5582':   { km: 236.0, mins: 225 }, // ผาช่อ -> วัดพิพัฒน์มงคล ทุ่งเสลี่ยม (3 ชม. 45 น.)
-    '17.3198,99.5582->17.0175,99.7032':   { km: 61.5,  mins: 58  }, // วัดพิพัฒน์มงคล -> อุทยานประวัติศาสตร์สุโขทัย (58 น.)
-    '17.0175,99.7032->17.0289,99.7018':   { km: 2.2,   mins: 6   }, // อุทยานฯ -> วัดพระพายหลวง (6 น.)
-    '17.0289,99.7018->17.0268,99.6934':   { km: 1.4,   mins: 5   }, // วัดพระพายหลวง -> วัดศรีชุม (5 น.)
-    '17.0268,99.6934->17.0195,99.7015':   { km: 1.8,   mins: 5   }, // วัดศรีชุม -> วัดสระศรี (5 น.)
-    '17.0195,99.7015->17.0172,99.6998':   { km: 0.6,   mins: 3   }, // วัดสระศรี -> วัดตระพังเงิน (3 น.)
-    '17.0172,99.6998->17.0177,99.7036':   { km: 0.7,   mins: 3   }, // วัดตระพังเงิน -> วัดมหาธาตุ (3 น.)
-    '17.0177,99.7036->17.0143,99.7026':   { km: 0.8,   mins: 4   }, // วัดมหาธาตุ -> วัดศรีสวาย (4 น.)
-    '17.0143,99.7026->17.0148,99.7185':   { km: 2.3,   mins: 6   }, // วัดศรีสวาย -> Tharaburi Resort (6 น.)
-    '17.0148,99.7185->15.3298,100.0754':  { km: 248.0, mins: 195 }, // สุโขทัย -> วัดท่าซุง อุทัยธานี (3 ชม. 15 น.)
-    '15.3298,100.0754->14.5285,101.1422': { km: 188.0, mins: 160 }  // วัดท่าซุง -> จุดกางเต็นท์ สระบุรี (2 ชม. 40 น.)
+    '13.7649,100.5383->13.5451,100.9856': { km: 58.0,  mins: 50  }, // กรุงเทพฯ -> จุดพักรถมอเตอร์เวย์ บางปะกง (50 นาที)
+    '13.5451,100.9856->12.6606,101.2581': { km: 132.0, mins: 100 }, // จุดพักรถบางปะกง -> หาดแหลมเจริญ ระยอง (1 ชม. 40 น.)
+    '12.6606,101.2581->12.5858,101.4184': { km: 24.5,  mins: 30  }  // หาดแหลมเจริญ -> อุทยานแห่งชาติเขาแหลมหญ้า ระยอง (30 นาที)
   };
 
   const TH_MONTHS_SHORT = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 
-  const DEFAULT_DAYS_N69 = [
-    { id: 'D1', date: '2026-12-25', s: '25 ธ.ค.', title: 'I Style on hill ระยอง → พิษณุโลก', t: '07:00' },
-    { id: 'D2', date: '2026-12-26', s: '26 ธ.ค.', title: 'สู่ภูลังกา พะเยา', t: '09:00' },
-    { id: 'D3', date: '2026-12-27', s: '27 ธ.ค.', title: 'วัดร่องขุ่น → ม่อนสน อ่างขาง', t: '09:00' },
-    { id: 'D4', date: '2026-12-28', s: '28 ธ.ค.', title: 'ทะเลหมอกอ่างขาง → แม่แตง', t: '06:00' },
-    { id: 'D5', date: '2026-12-29', s: '29 ธ.ค.', title: 'เที่ยววัดเชียงใหม่ครบชุด 9 วัด', t: '10:00' },
-    { id: 'D6', date: '2026-12-30', s: '30 ธ.ค.', title: 'ดอยคำ + วัดต้นเกว๋น + ผาช่อ', t: '08:30' },
-    { id: 'D7', date: '2026-12-31', s: '31 ธ.ค.', title: 'สุโขทัย เมืองเก่า', t: '07:30' },
-    { id: 'D8', date: '2027-01-01', s: '1 ม.ค.',  title: 'วัดท่าซุง อุทัยธานี → สระบุรี', t: '09:00' }
-  ];
-
   function todayIsoStr() {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  function getDefaultSampleDays() {
+    return [
+      { id: 'D1', date: todayIsoStr(), s: '', title: 'กรุงเทพ → ระยอง', t: '08:00' }
+    ];
   }
 
   function addDaysIso(isoDate, offsetDays) {
@@ -911,8 +853,9 @@ a { color: inherit; text-decoration: none; }
     if (!trip.starts || typeof trip.starts !== 'object') trip.starts = {};
 
     if (!Array.isArray(trip.days) || trip.days.length === 0) {
-      if (trip.id === 'trip_north_69') {
-        trip.days = DEFAULT_DAYS_N69.map((d, i) => {
+      const sampleDays = getDefaultSampleDays();
+      if (trip.id === 'trip_bkk_ryg') {
+        trip.days = sampleDays.map((d, i) => {
           const copy = Object.assign({}, d, { t: trip.starts[d.id] || d.t || '08:00' });
           syncDayObjLabels(copy, i);
           return copy;
@@ -930,7 +873,7 @@ a { color: inherit; text-decoration: none; }
 
         const baseDate = todayIsoStr();
         trip.days = usedIds.map((id, i) => {
-          const defMatch = DEFAULT_DAYS_N69.find(x => x.id === id);
+          const defMatch = sampleDays.find(x => x.id === id);
           const obj = defMatch
             ? Object.assign({}, defMatch, { t: trip.starts[id] || defMatch.t || '08:00' })
             : { id: id, date: addDaysIso(baseDate, i), s: '', title: `วันที่ ${i + 1}`, t: trip.starts[id] || '08:00' };
@@ -993,24 +936,24 @@ a { color: inherit; text-decoration: none; }
     { id: 'g2', text: 'มุ้งคลุมหน้าต่างรถยนต์กันยุง & ที่บังแดดรอบคัน', done: true },
     { id: 'g3', text: 'ผ้าเช็ดตัวแห้งเร็ว & อุปกรณ์อาบน้ำพกพา', done: false },
     { id: 'g4', text: 'ไฟฉายคาดหัว / โคมไฟแคมป์ปิ้ง & สายพ่วงแบต', done: false },
-    { id: 'g5', text: 'ชุดเครื่องนอน / ถุงนอนกันหนาวขึ้นดอย', done: false }
+    { id: 'g5', text: 'เก้าอี้แคมป์ปิ้งนั่งชิลริมทะเลระยอง', done: false }
   ];
 
   function makeDefaultTrip() {
     const starts = {};
-    const days = DEFAULT_DAYS_N69.map((d, i) => {
+    const days = getDefaultSampleDays().map((d, i) => {
       starts[d.id] = d.t;
       const copy = Object.assign({}, d);
       syncDayObjLabels(copy, i);
       return copy;
     });
     return {
-      id: 'trip_north_69',
-      title: 'ทริปเหนือ 69 (25 ธ.ค. 2569 – 1 ม.ค. 2570)',
+      id: 'trip_bkk_ryg',
+      title: 'ทริปตัวอย่าง กรุงเทพ - ระยอง (1 วัน)',
       days: days,
       starts: starts,
-      stops: N69_DATA.map((r, i) => ({
-        uid: 'n' + (i + 1), day: r[0], name: r[1], type: r[2],
+      stops: SAMPLE_BKK_RYG_DATA.map((r, i) => ({
+        uid: 'br' + (i + 1), day: r[0], name: r[1], type: r[2],
         lat: r[3], lng: r[4], stay: r[5], cost: r[6], pid: r[7], note: r[8]
       }))
     };
@@ -1019,11 +962,12 @@ a { color: inherit; text-decoration: none; }
   // =========================================================================
   // 3. APP STATE & HELPERS
   // =========================================================================
-  let trips = [], gearList = [], activeTripId = 'trip_north_69', activeDay = 'ALL';
+  let trips = [], gearList = [], activeTripId = 'trip_bkk_ryg', activeDay = 'ALL';
   let editingDayId = '', deletingDayId = '', editingStopIdx = -1;
   let draft = {}, editDraft = null, pickingMapCoord = false;
   let map = null, tileLayer = null, refTileLayer = null, routeLayer = null, searchLayer = null;
   let mapStyleIdx = 0, showRoute = true, currentTab = 'trip', sheetState = 'mid';
+  let showTripTools = false, shortLinksResolving = false;
   let searchResults = [], searchMarkers = [], routeStopMarkers = {}, routeFetchToken = 0;
   let roadLegCache = {}, roadGeoCache = {};
   let voiceOn = true, checkin = null, lastVoice = null, audioCtx = null;
@@ -1313,20 +1257,29 @@ function cleanPlaceNameForQuery(name) {
 }
 
 function extractCoordsFromGoogleUrlText(text) {
-  var s = String(text || '');
-  if (!s) return null;
+  var rawStr = String(text || '');
+  if (!rawStr) return null;
+
+  var s = rawStr
+    .replace(/\\u0021/gi, '!')
+    .replace(/\\u003d/gi, '=')
+    .replace(/\\u0026/gi, '&')
+    .replace(/&amp;/gi, '&')
+    .replace(/%21/gi, '!')
+    .replace(/%2C/gi, ',');
 
   var placeName = '';
-  var nameMatch = s.match(/\/maps\/place\/([^\/@?]+)/i);
+  var nameMatch = s.match(/\/maps\/place\/([^\/@?"]+)/i);
   if (nameMatch && nameMatch[1]) {
     try {
-      placeName = decodeURIComponent(nameMatch[1].replace(/\+/g, ' ')).trim();
+      var decName = decodeURIComponent(nameMatch[1].replace(/\+/g, ' ')).trim();
+      if (!/^-?\d+\.\d+/.test(decName)) placeName = decName;
     } catch (e) {}
   }
 
   var exactPin = s.match(/!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
   if (exactPin) {
-    return { lat: Number(parseFloat(exactPin[1]).toFixed(6)), lng: Number(parseFloat(exactPin[2]).toFixed(6)), name: placeName };
+    return { lat: Number(parseFloat(exactPin[1]).toFixed(6)), lng: Number(parseFloat(exactPin[2]).toFixed(6)), name: placeName, exactPin: true };
   }
 
   var all3d = [];
@@ -1337,28 +1290,37 @@ function extractCoordsFromGoogleUrlText(text) {
   }
   if (all3d.length > 0) {
     var last3d = all3d[all3d.length - 1];
-    return { lat: Number(parseFloat(last3d[1]).toFixed(6)), lng: Number(parseFloat(last3d[2]).toFixed(6)), name: placeName };
+    return { lat: Number(parseFloat(last3d[1]).toFixed(6)), lng: Number(parseFloat(last3d[2]).toFixed(6)), name: placeName, exactPin: true };
   }
 
   if (!/query_place_id=|destination_place_id=/i.test(s)) {
-    var qMatch = s.match(/(?:[?&](?:q|query|ll|destination|sll)=)(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+    var qMatch = s.match(/(?:[?&](?:q|query|ll|destination|sll|daddr)=)(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
     if (qMatch) {
-      return { lat: Number(parseFloat(qMatch[1]).toFixed(6)), lng: Number(parseFloat(qMatch[2]).toFixed(6)), name: placeName };
+      return { lat: Number(parseFloat(qMatch[1]).toFixed(6)), lng: Number(parseFloat(qMatch[2]).toFixed(6)), name: placeName, exactPin: true };
     }
   }
 
-  var staticMatch = s.match(/staticmap\?center=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
+  var staticMatch = s.match(/staticmap\?[^"']*?(?:center|markers)=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
   if (staticMatch) {
     var sLat = parseFloat(staticMatch[1]);
     var sLng = parseFloat(staticMatch[2]);
     if (Math.abs(sLat - 37.09024) > 0.01 && Math.abs(sLat) > 0.5) {
-      return { lat: Number(sLat.toFixed(6)), lng: Number(sLng.toFixed(6)), name: placeName };
+      return { lat: Number(sLat.toFixed(6)), lng: Number(sLng.toFixed(6)), name: placeName, exactPin: true };
+    }
+  }
+
+  var initArrMatch = s.match(/\[null,null,(-?\d{1,2}\.\d{4,}),(-?\d{2,3}\.\d{4,})\]/);
+  if (initArrMatch) {
+    var iLat = parseFloat(initArrMatch[1]);
+    var iLng = parseFloat(initArrMatch[2]);
+    if (iLat >= 5.0 && iLat <= 21.0 && iLng >= 97.0 && iLng <= 106.0) {
+      return { lat: Number(iLat.toFixed(6)), lng: Number(iLng.toFixed(6)), name: placeName, exactPin: true };
     }
   }
 
   var atMatch = s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
   if (atMatch) {
-    return { lat: Number(parseFloat(atMatch[1]).toFixed(6)), lng: Number(parseFloat(atMatch[2]).toFixed(6)), name: placeName };
+    return { lat: Number(parseFloat(atMatch[1]).toFixed(6)), lng: Number(parseFloat(atMatch[2]).toFixed(6)), name: placeName, exactPin: true };
   }
 
   return null;
@@ -1367,17 +1329,19 @@ function extractCoordsFromGoogleUrlText(text) {
 function resolveGoogleMapsLocation(rawUrlOrPid, placeName) {
   var raw = String(rawUrlOrPid || '').trim();
   var cleanPid = extractCleanPlaceIdFromText(raw);
-  var cleanName = cleanPlaceNameForQuery(placeName);
+  var userLabel = cleanPlaceNameForQuery(placeName);
+  var linkName = '';
 
   var direct = extractCoordsFromGoogleUrlText(raw);
   if (direct) {
     direct.placeId = cleanPid || '';
+    if (!direct.name && userLabel) direct.name = userLabel;
     return direct;
   }
 
   if (/^https?:\/\//i.test(raw) && !cleanPid) {
     var uaHeaders = {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
       'Accept-Language': 'th,en;q=0.9'
     };
     try {
@@ -1397,36 +1361,46 @@ function resolveGoogleMapsLocation(rawUrlOrPid, placeName) {
           }
           var hopPid = extractCleanPlaceIdFromText(nextLoc);
           if (hopPid && !cleanPid) cleanPid = hopPid;
-          var hopNameMatch = nextLoc.match(/\/maps\/place\/([^\/@?]+)/i) || nextLoc.match(/[?&]q=([^&]+)/i);
-          if (hopNameMatch && hopNameMatch[1] && !cleanName) {
+          var hopNameMatch = nextLoc.match(/\/maps\/place\/([^\/@?]+)/i) || nextLoc.match(/[?&](?:q|query)=([^&]+)/i);
+          if (hopNameMatch && hopNameMatch[1]) {
             try {
               var decoded = decodeURIComponent(hopNameMatch[1].replace(/\+/g, ' ')).trim();
-              if (!/^-?\d+\.\d+/.test(decoded)) cleanName = decoded;
+              if (decoded && !/^-?\d+\.\d+/.test(decoded) && !/^place_id:/i.test(decoded)) linkName = decoded;
             } catch (eName) {}
           }
           var hopParsed = extractCoordsFromGoogleUrlText(nextLoc);
           if (hopParsed) {
-            if (!hopParsed.name && cleanName) hopParsed.name = cleanName;
+            hopParsed.name = hopParsed.name || linkName || userLabel;
             hopParsed.placeId = cleanPid || '';
             return hopParsed;
           }
           currentUrl = nextLoc;
         } else {
           var bodyHtml = resp.getContentText() || '';
-          var titleMatch = bodyHtml.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i) ||
+          var titleMatch = bodyHtml.match(/<meta\s+[^>]*property="og:title"[^>]*content="([^"]+)"/i) ||
+                           bodyHtml.match(/<meta\s+[^>]*content="([^"]+)"[^>]*property="og:title"/i) ||
                            bodyHtml.match(/<title>([^<]+)<\/title>/i);
-          if (titleMatch && titleMatch[1] && !cleanName) {
+          if (titleMatch && titleMatch[1]) {
             var extractedTitle = titleMatch[1]
               .replace(/\s*[·\-]\s*Google Maps.*$/i, '')
               .replace(/^Google Maps$/i, '')
               .trim();
-            if (extractedTitle) cleanName = extractedTitle;
+            if (extractedTitle) linkName = extractedTitle;
           }
           var bodyParsed = extractCoordsFromGoogleUrlText(bodyHtml);
           if (bodyParsed) {
-            if (!bodyParsed.name && cleanName) bodyParsed.name = cleanName;
+            bodyParsed.name = bodyParsed.name || linkName || userLabel;
             bodyParsed.placeId = cleanPid || '';
             return bodyParsed;
+          }
+          var canonMatch = bodyHtml.match(/href="(https:\/\/www\.google\.[^"]+\/maps\/[^"]+)"/i);
+          if (canonMatch && canonMatch[1]) {
+            var canonParsed = extractCoordsFromGoogleUrlText(canonMatch[1]);
+            if (canonParsed) {
+              canonParsed.name = canonParsed.name || linkName || userLabel;
+              canonParsed.placeId = cleanPid || '';
+              return canonParsed;
+            }
           }
           break;
         }
@@ -1435,10 +1409,11 @@ function resolveGoogleMapsLocation(rawUrlOrPid, placeName) {
   }
 
   var queries = [];
-  if (cleanName) {
-    queries.push(cleanName);
-    var stripped = cleanName.replace(/\([^)]*\)/g, '').replace(/^บ้าน\s+/, '').trim();
-    if (stripped && stripped !== cleanName) queries.push(stripped);
+  if (linkName) queries.push(linkName);
+  if (userLabel && queries.indexOf(userLabel) < 0) {
+    queries.push(userLabel);
+    var stripped = userLabel.replace(/\([^)]*\)/g, '').replace(/^บ้าน\s+/, '').trim();
+    if (stripped && queries.indexOf(stripped) < 0) queries.push(stripped);
   }
 
   for (var qIdx = 0; qIdx < queries.length; qIdx++) {
@@ -1450,21 +1425,14 @@ function resolveGoogleMapsLocation(rawUrlOrPid, placeName) {
       var geo = geocoder.geocode(queries[qIdx]);
       if (geo && geo.status === 'OK' && Array.isArray(geo.results) && geo.results.length > 0) {
         var chosen = geo.results[0];
-        if (cleanPid) {
-          for (var r = 0; r < geo.results.length; r++) {
-            if (geo.results[r].place_id === cleanPid) {
-              chosen = geo.results[r];
-              break;
-            }
-          }
-        }
         var loc = chosen.geometry && chosen.geometry.location;
         if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') {
           return {
             lat: Number(loc.lat.toFixed(6)),
             lng: Number(loc.lng.toFixed(6)),
-            placeId: cleanPid || chosen.place_id || '',
-            name: cleanName
+            placeId: chosen.place_id || '',
+            name: linkName || userLabel,
+            exactPin: Boolean(linkName)
           };
         }
       }
@@ -1485,7 +1453,7 @@ function autoResolvePendingLinks_(trips) {
       if (!st) continue;
       var rawLink = String(st.pid || '').trim();
       var missingCoords = isNaN(Number(st.lat)) || isNaN(Number(st.lng)) || (Number(st.lat) === 0 && Number(st.lng) === 0);
-      var isNewShortLink = /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps)/i.test(rawLink) && st._resolvedLink !== rawLink;
+      var isNewShortLink = /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps)/i.test(rawLink) && st._resolvedV2 !== rawLink;
 
       if (missingCoords || isNewShortLink) {
         var res = resolveGoogleMapsLocation(rawLink, st.name || '');
@@ -1493,7 +1461,11 @@ function autoResolvePendingLinks_(trips) {
           st.lat = res.lat;
           st.lng = res.lng;
           if (!st.name && res.name) st.name = res.name;
+          if (res.name) st._gmapName = res.name;
+          if (res.exactPin) st._exactPin = true;
+          if (res.placeId) { st._resolvedPid = res.placeId; st._verifiedPid = true; }
           st._resolvedLink = rawLink;
+          st._resolvedV2 = rawLink;
           updated = true;
         }
       }
@@ -1550,7 +1522,11 @@ function mergeViewSheetEditsIntoTrips_(ss, userKey, trips) {
           if (resolved && !isNaN(resolved.lat) && !isNaN(resolved.lng)) {
             st.lat = resolved.lat;
             st.lng = resolved.lng;
+            if (resolved.name) st._gmapName = resolved.name;
+            if (resolved.exactPin) st._exactPin = true;
+            if (resolved.placeId) { st._resolvedPid = resolved.placeId; st._verifiedPid = true; }
             st._resolvedLink = st.pid;
+            st._resolvedV2 = st.pid;
           }
           changed = true;
         }
@@ -1670,6 +1646,7 @@ function createJsonResponse(obj) {
     return String(name || '')
       .replace(/^\s*\d+\.\s*/, '')
       .replace(/^🏠\s*/, '')
+      .replace(/^บ้าน\s+(?=[A-Za-zไอ])/i, '')
       .replace(/\s*\+\s*อาหารเช้า.*$/i, '')
       .replace(/\s*\*+.*$/, '')
       .trim();
@@ -1682,6 +1659,100 @@ function createJsonResponse(obj) {
       !/place_id:/i.test(s);
   }
 
+  function isShortGoogleMapsUrl(raw) {
+    return /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i.test(String(raw || '').trim());
+  }
+
+  // สกัดเป้าหมายนำทางที่แม่นยำที่สุดของแต่ละจุดแวะ (ไม่ใช้พิกัดจำลองคร่าวๆ ที่ทำให้หมุดเพี้ยน)
+  function getStopNavTarget(st) {
+    if (!st) return { query: 'Thailand', pid: '' };
+    const rawPid = String(st.pid || '').trim();
+
+    // 1. หากลิงก์ Google Maps มีพิกัดหมุดจริงฝังอยู่ใน URL (!8m2!3d!4d หรือ destination=lat,lng)
+    if (/^https?:\/\//i.test(rawPid)) {
+      const direct = parseCoordsOrUrl(rawPid);
+      if (direct && hasValidCoords(direct)) {
+        return {
+          query: `${Number(direct.lat).toFixed(6)},${Number(direct.lng).toFixed(6)}`,
+          pid: ''
+        };
+      }
+    }
+
+    // 2. หากเป็นลิงก์แชร์ maps.app.goo.gl ที่แกะพิกัดหมุดจริงจาก Google Maps แล้ว (_exactPin)
+    if (st._exactPin && hasValidCoords(st)) {
+      const vPid = st._verifiedPid ? extractCleanPlaceId(st._resolvedPid || rawPid) : '';
+      if (vPid && (st._gmapName || st.name)) {
+        return { query: cleanPlaceQueryName(st._gmapName || st.name), pid: vPid };
+      }
+      return {
+        query: `${Number(st.lat).toFixed(6)},${Number(st.lng).toFixed(6)}`,
+        pid: ''
+      };
+    }
+
+    // 3. หากมี Place ID ที่ยืนยันแล้วจาก Google Maps Geocoder
+    if (st._verifiedPid) {
+      const vPid = extractCleanPlaceId(st._resolvedPid || rawPid);
+      const qLbl = cleanPlaceQueryName(st._gmapName || st.name);
+      if (vPid && qLbl) return { query: qLbl, pid: vPid };
+    }
+
+    // 4. ใช้ชื่อสถานที่จริงค้นหาหมุดตรงใน Google Maps แทนการส่งค่า lat,lng จำลองที่คลาดเคลื่อน
+    const qName = cleanPlaceQueryName(st._gmapName || st.name);
+    const isGenericStop = /^(แวะ\s|จุดกางเต็นท์|จุดพัก|จุดชมวิว$)/.test(qName);
+    if (qName && !isGenericStop) {
+      return { query: qName, pid: '' };
+    }
+
+    if (hasValidCoords(st)) {
+      return { query: `${Number(st.lat).toFixed(6)},${Number(st.lng).toFixed(6)}`, pid: '' };
+    }
+    return { query: qName || 'Thailand', pid: '' };
+  }
+
+  // สร้างลิงก์ Google Maps นำทางหลายจุดแวะตามลำดับในวันเดินทาง (สูงสุด 9 จุดต่อช่วงตามข้อจำกัดแอปมือถือ)
+  function buildStopsDirectionsUrl(stopsList, startFromCurrentGps) {
+    const valid = (stopsList || []).filter(Boolean);
+    if (!valid.length) return 'https://www.google.com/maps';
+    if (valid.length === 1 && !startFromCurrentGps) {
+      return stopPinUrl(valid[0]);
+    }
+
+    const targets = valid.slice(0, 9).map(s => getStopNavTarget(s));
+    if (startFromCurrentGps) {
+      // ไม่ระบุ origin เพื่อให้แอป Google Maps บนมือถือเริ่มนำทางจากตำแหน่ง GPS ปัจจุบันทันที
+      const dest = targets[targets.length - 1];
+      const mids = targets.slice(0, -1);
+      let url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest.query)}`;
+      if (dest.pid) url += `&destination_place_id=${encodeURIComponent(dest.pid)}`;
+      if (mids.length > 0) {
+        url += `&waypoints=${encodeURIComponent(mids.map(m => m.query).join('|'))}`;
+        if (mids.every(m => Boolean(m.pid))) {
+          url += `&waypoint_place_ids=${encodeURIComponent(mids.map(m => m.pid).join('|'))}`;
+        }
+      }
+      url += '&travelmode=driving';
+      return url;
+    }
+
+    const orig = targets[0];
+    const dest = targets[targets.length - 1];
+    const mids = targets.slice(1, -1);
+    let url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(orig.query)}`;
+    if (orig.pid) url += `&origin_place_id=${encodeURIComponent(orig.pid)}`;
+    url += `&destination=${encodeURIComponent(dest.query)}`;
+    if (dest.pid) url += `&destination_place_id=${encodeURIComponent(dest.pid)}`;
+    if (mids.length > 0) {
+      url += `&waypoints=${encodeURIComponent(mids.map(m => m.query).join('|'))}`;
+      if (mids.every(m => Boolean(m.pid))) {
+        url += `&waypoint_place_ids=${encodeURIComponent(mids.map(m => m.pid).join('|'))}`;
+      }
+    }
+    url += '&travelmode=driving';
+    return url;
+  }
+
   // ใช้ปุ่มดูหมุดเดิมเป็นลิงก์นำทางหลัก (รองรับ https://maps.app.goo.gl/...?g_st=ic บนมือถือ iOS/Android 100%)
   function stopPinUrl(st) {
     if (!st) return 'https://www.google.com/maps';
@@ -1689,18 +1760,12 @@ function createJsonResponse(obj) {
     if (isDirectUserGoogleMapsUrl(rawPid)) {
       return rawPid;
     }
-    const cleanPid = extractCleanPlaceId(rawPid);
-    const qName = cleanPlaceQueryName(st.name);
-    if (cleanPid) {
-      const label = qName || (hasValidCoords(st) ? `${Number(st.lat).toFixed(6)},${Number(st.lng).toFixed(6)}` : 'Thailand');
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}&query_place_id=${encodeURIComponent(cleanPid)}`;
+    const target = getStopNavTarget(st);
+    if (target.pid) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target.query)}&query_place_id=${encodeURIComponent(target.pid)}`;
     }
-    if (qName) {
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(qName)}`;
-    }
-    if (hasValidCoords(st)) {
-      const q = `${Number(st.lat).toFixed(6)},${Number(st.lng).toFixed(6)}`;
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+    if (target.query) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target.query)}`;
     }
     return 'https://www.google.com/maps';
   }
@@ -1708,14 +1773,7 @@ function createJsonResponse(obj) {
   // ลิงก์แสดงเส้นทางระหว่าง 2 จุดแวะบนแถบระยะทาง
   function legDirUrl(prev, curr) {
     if (!prev || !curr) return stopPinUrl(curr);
-    if (!hasValidCoords(prev) || !hasValidCoords(curr)) return stopPinUrl(curr);
-    const origPid = extractCleanPlaceId(prev.pid);
-    const destPid = extractCleanPlaceId(curr.pid);
-    const origName = cleanPlaceQueryName(prev.name);
-    const destName = cleanPlaceQueryName(curr.name);
-    const orig = (origPid && origName) ? origName : `${Number(prev.lat).toFixed(6)},${Number(prev.lng).toFixed(6)}`;
-    const dest = (destPid && destName) ? destName : `${Number(curr.lat).toFixed(6)},${Number(curr.lng).toFixed(6)}`;
-    return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(orig)}${origPid ? '&origin_place_id=' + encodeURIComponent(origPid) : ''}&destination=${encodeURIComponent(dest)}${destPid ? '&destination_place_id=' + encodeURIComponent(destPid) : ''}&travelmode=driving`;
+    return buildStopsDirectionsUrl([prev, curr], false);
   }
 
   function normalizeTripsPlaceIds(list) {
@@ -1724,7 +1782,6 @@ function createJsonResponse(obj) {
     list.forEach(tr => {
       ensureTripDays(tr);
       (tr.stops || []).forEach((s, idx) => {
-        if (s.type === 'hotel' && s.uid === 'n4' && Number(s.stay) === 60) s.stay = 0;
         const raw = String(s.pid || '').trim();
         if (!isDirectUserGoogleMapsUrl(raw)) {
           const cleanPid = extractCleanPlaceId(raw);
@@ -1745,6 +1802,10 @@ function createJsonResponse(obj) {
 
   function loadData() {
     try {
+      showTripTools = localStorage.getItem('meerang_show_tools_v1') === '1';
+    } catch (e) { showTripTools = false; }
+
+    try {
       const gsRaw = localStorage.getItem('meerang_gsheet_cfg_v1');
       if (gsRaw) {
         const parsedGs = JSON.parse(gsRaw);
@@ -1763,7 +1824,7 @@ function createJsonResponse(obj) {
     } catch (e) {}
 
     try {
-      const tRaw = localStorage.getItem('meerang_trips_gmaps_v3');
+      const tRaw = localStorage.getItem('meerang_trips_bkk_ryg_v1');
       if (tRaw) {
         const parsedTrips = JSON.parse(tRaw);
         if (Array.isArray(parsedTrips) && parsedTrips.length > 0) trips = parsedTrips;
@@ -1791,7 +1852,7 @@ function createJsonResponse(obj) {
 
   function saveData(skipCloud) {
     try {
-      localStorage.setItem('meerang_trips_gmaps_v3', JSON.stringify(trips));
+      localStorage.setItem('meerang_trips_bkk_ryg_v1', JSON.stringify(trips));
       localStorage.setItem('meerang_simple_gear', JSON.stringify(gearList));
     } catch (e) {}
     if (!skipCloud && gsheetCfg.url && gsheetCfg.autoSync) {
@@ -1849,56 +1910,60 @@ function createJsonResponse(obj) {
   // =========================================================================
   function initMap() {
     if (typeof L === 'undefined') return;
-    map = L.map('map', { zoomControl: false }).setView([16.82, 100.26], 6);
+    map = L.map('map', { zoomControl: false }).setView([13.18, 100.95], 9);
     L.control.zoom({ position: 'topright' }).addTo(map);
-    applyMapStyle();
     routeLayer = L.layerGroup().addTo(map);
     searchLayer = L.layerGroup().addTo(map);
+    applyMapStyle();
 
-    map.on('click', function(e) {
+    map.on('click', function(ev) {
       if (!pickingMapCoord) return;
-      const lt = Number(e.latlng.lat.toFixed(5)), ln = Number(e.latlng.lng.toFixed(5));
-      const mode = pickingMapCoord;
-      window.cancelPickMode();
-      if (mode === 'edit' && editDraft) {
-        editDraft.lat = lt;
-        editDraft.lng = ln;
-        if (window.innerWidth < 960) window.setSheet('mid');
-        reopenEditStopFromDraft();
-        toast(`เลือกพิกัดใหม่ ${lt}, ${ln} แล้ว`);
-        return;
-      }
-      draft.tLat = lt; draft.tLng = ln;
-      window.switchTab('trip');
-      const latEl = document.getElementById('ts-lat');
-      const lngEl = document.getElementById('ts-lng');
-      if (latEl) { latEl.value = lt; latEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-      if (lngEl) lngEl.value = ln;
-      toast(`เลือกพิกัด ${lt}, ${ln} แล้ว`);
+      pickingMapCoord = false;
+      document.getElementById('pick-banner').classList.add('hidden');
+      const lt = Number(ev.latlng.lat.toFixed(6));
+      const ln = Number(ev.latlng.lng.toFixed(6));
+      const urlInp = document.getElementById('ts-url');
+      if (urlInp) urlInp.value = `https://www.google.com/maps/search/?api=1&query=${lt},${ln}`;
+      toast(`📍 เลือกพิกัด ${lt}, ${ln} แล้ว`);
+      reopenEditStopFromDraft();
     });
 
-    window.addEventListener('resize', () => { if (map) map.invalidateSize(); });
+    window.addEventListener('resize', function() {
+      if (window.innerWidth >= 960) {
+        const panel = document.getElementById('left-panel');
+        if (panel) panel.style.height = '';
+      }
+      if (map) setTimeout(() => map.invalidateSize(), 150);
+    });
   }
 
   function applyMapStyle() {
     if (!map || typeof L === 'undefined') return;
+    if (tileLayer) { map.removeLayer(tileLayer); tileLayer = null; }
+    if (refTileLayer) { map.removeLayer(refTileLayer); refTileLayer = null; }
+
     const st = MAP_STYLES[mapStyleIdx] || MAP_STYLES[0];
-    if (tileLayer) { try { map.removeLayer(tileLayer); } catch (e) {} tileLayer = null; }
-    if (refTileLayer) { try { map.removeLayer(refTileLayer); } catch (e) {} refTileLayer = null; }
+    const cap = document.getElementById('btn-theme-cap');
+    if (cap) cap.textContent = st.label;
 
-    let fallbackUsed = false;
-    tileLayer = L.tileLayer(st.url, { maxZoom: st.maxZoom, attribution: st.attr });
-    tileLayer.on('tileerror', function() {
-      if (!fallbackUsed && st.fallback) {
-        fallbackUsed = true;
-        try { map.removeLayer(tileLayer); } catch (e) {}
-        tileLayer = L.tileLayer(st.fallback, { maxZoom: 18, attribution: '&copy; Esri' }).addTo(map);
-      }
-    });
-    tileLayer.addTo(map);
-    if (st.refUrl) refTileLayer = L.tileLayer(st.refUrl, { maxZoom: st.maxZoom }).addTo(map);
+    tileLayer = L.tileLayer(st.url, {
+      maxZoom: st.maxZoom || 19,
+      attribution: st.attr || ''
+    }).addTo(map);
 
-    document.getElementById('btn-theme-cap').textContent = st.label;
+    if (st.fallback) {
+      let switched = false;
+      tileLayer.on('tileerror', function() {
+        if (switched || !map) return;
+        switched = true;
+        if (tileLayer) map.removeLayer(tileLayer);
+        tileLayer = L.tileLayer(st.fallback, { maxZoom: 18, attribution: st.attr }).addTo(map);
+      });
+    }
+
+    if (st.refUrl) {
+      refTileLayer = L.tileLayer(st.refUrl, { maxZoom: st.maxZoom || 16 }).addTo(map);
+    }
   }
 
   window.cycleMapStyle = function() {
@@ -1908,479 +1973,472 @@ function createJsonResponse(obj) {
 
   window.toggleTripLine = function() {
     showRoute = !showRoute;
+    const txt = document.getElementById('route-cap-txt');
+    if (txt) txt.textContent = `เส้นทางถนนจริง: ${showRoute ? 'เปิด' : 'ปิด'}`;
     renderRouteOnMap();
   };
 
-  async function fetchDayRoadGeometry(stopsChunk) {
-    if (!stopsChunk || stopsChunk.length < 2) return null;
-    const gKey = stopsChunk.map(s => `${Number(s.lat).toFixed(4)},${Number(s.lng).toFixed(4)}`).join('|');
-    if (roadGeoCache[gKey]) return roadGeoCache[gKey];
+  async function fetchLegRoadGeometry(a, b) {
+    const k = legKey(a, b);
+    if (roadGeoCache[k]) return roadGeoCache[k];
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${Number(a.lng).toFixed(6)},${Number(a.lat).toFixed(6)};${Number(b.lng).toFixed(6)},${Number(b.lat).toFixed(6)}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const route = data && data.routes && data.routes[0];
+      if (!route || !route.geometry || !Array.isArray(route.geometry.coordinates)) return null;
 
-    const coordsStr = stopsChunk.map(s => `${Number(s.lng).toFixed(5)},${Number(s.lat).toFixed(5)}`).join(';');
-    const endpoints = [
-      `https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=full&geometries=geojson&steps=false`,
-      `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordsStr}?overview=full&geometries=geojson&steps=false`
-    ];
+      const latlngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
+      roadGeoCache[k] = latlngs;
 
-    for (let e = 0; e < endpoints.length; e++) {
-      try {
-        const res = await fetch(endpoints[e]);
-        if (!res.ok) continue;
-        const data = await res.json();
-        if (data && data.code === 'Ok' && data.routes && data.routes[0]) {
-          const route = data.routes[0];
-          const latlngs = (route.geometry?.coordinates || []).map(c => [c[1], c[0]]);
-          let updatedLegs = false;
-          if (Array.isArray(route.legs)) {
-            route.legs.forEach((lg, i) => {
-              if (stopsChunk[i] && stopsChunk[i + 1]) {
-                const k = legKey(stopsChunk[i], stopsChunk[i + 1]);
-                if (GMAPS_VERIFIED_LEGS[k]) return; // Preserve verified Google Maps time & distance
-                const km = Math.max(0.1, (lg.distance || 0) / 1000);
-                // Calibrate raw OSRM seconds to realistic Google Maps Thailand driving time
-                const mins = Math.max(3, Math.round(((lg.duration || 0) / 60) * 1.18 + (km > 15 ? 4 : 1)));
-                if (!roadLegCache[k] || Math.abs(roadLegCache[k].mins - mins) >= 2) {
-                  roadLegCache[k] = { km: Number(km.toFixed(2)), mins: mins };
-                  updatedLegs = true;
-                }
-              }
-            });
-          }
-          if (updatedLegs) {
-            try { localStorage.setItem('meerang_road_legs_gmaps_v3', JSON.stringify(roadLegCache)); } catch (err) {}
-          }
-          const result = { latlngs, updatedLegs };
-          roadGeoCache[gKey] = result;
-          return result;
-        }
-      } catch (err) {}
+      if (!GMAPS_VERIFIED_LEGS[k] && route.distance > 0) {
+        const km = Number((route.distance / 1000).toFixed(1));
+        const mins = Math.max(3, Math.round(route.duration / 60));
+        roadLegCache[k] = { km, mins };
+        try { localStorage.setItem('meerang_road_legs_gmaps_v3', JSON.stringify(roadLegCache)); } catch (e) {}
+      }
+      return latlngs;
+    } catch (e) {
+      return null;
     }
-    return null;
   }
 
-  function drawGoogleStyleRoad(latlngs, popupHtml, isDashedFallback) {
-    if (!map || !routeLayer || !latlngs || latlngs.length < 2) return;
-    if (isDashedFallback) {
-      L.polyline(latlngs, { color: '#4285F4', weight: 4, opacity: 0.75, dashArray: '8 8' }).addTo(routeLayer);
-      return;
-    }
-    // Authentic Google Maps Navigation Dual-Stroke Blue Road Line
-    L.polyline(latlngs, { color: '#174ea6', weight: 8, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
-    const inner = L.polyline(latlngs, { color: '#4285F4', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
-    if (popupHtml) inner.bindPopup(popupHtml);
-  }
-
-  async function renderRouteOnMap() {
-    const trip = getActiveTrip();
-    const days = trip ? getTripDays(trip) : [];
-    if (activeDay !== 'ALL' && !days.some(d => d.id === activeDay)) activeDay = 'ALL';
-    const lbl = activeDay === 'ALL' ? '' : ' (' + (getDayMeta(trip, activeDay)?.s || activeDay) + ')';
-    const capEl = document.getElementById('route-cap-txt');
-    if (capEl) capEl.textContent = showRoute ? `เส้นทางถนนจริง${lbl}: เปิด` : 'เส้นทางถนนจริง: ซ่อน';
-    routeStopMarkers = {};
+  function renderRouteOnMap() {
     if (!map || !routeLayer || typeof L === 'undefined') return;
     routeLayer.clearLayers();
-    if (!showRoute || !trip) return;
+    routeStopMarkers = {};
 
-    const token = ++routeFetchToken;
+    const trip = getActiveTrip();
+    if (!trip || !Array.isArray(trip.stops) || !trip.stops.length) return;
+
     const sched = calcSchedule(trip);
-    const list = (activeDay === 'ALL' ? sched.rows : sched.rows.filter(r => r.st.day === activeDay))
-      .filter(r => hasValidCoords(r.st));
-    if (!list.length) return;
+    const visRows = activeDay === 'ALL' ? sched.rows : sched.rows.filter(r => r.st.day === activeDay);
+    if (!visRows.length) return;
 
-    const buildMarkerPopup = (n, r) => `<div style="min-width:195px;">
-      <div style="font-weight:900;font-size:12.5px;margin-bottom:3px;">#${n} ${esc(r.st.name)}</div>
-      <div style="font-size:11px;color:#93c5fd;">🟢 เวลาถึง: <b>${r.arr} น.</b> • 🟡 เที่ยว: <b>${fmtDur(r.stay)}</b></div>
-      <div style="font-size:11px;color:#6ee7b7;margin-bottom:5px;">🚀 เวลาออก: <b>${r.dep} น.</b></div>
-      ${r.st.cost > 0 ? `<div style="font-size:11px;color:#fcd34d;margin-bottom:5px;">💰 ค่าที่พัก ${fmtBaht(r.st.cost)} บาท</div>` : ''}
-      <a href="${esc(stopPinUrl(r.st))}" target="_blank" rel="noopener noreferrer" style="display:block;padding:6px 8px;border-radius:8px;background:#059669;color:#fff;font-weight:800;text-align:center;">🚀 นำทาง</a>
-    </div>`;
+    // Draw Google-Maps-style road segments between consecutive stops
+    const token = ++routeFetchToken;
+    const pendingPairs = [];
 
-    // 1. วาดหมุดหมายเลขของแต่ละจุดทันที
-    list.forEach((r, i) => {
-      const n = activeDay === 'ALL' ? (r.idx + 1) : (i + 1);
-      const bg = i === 0 ? '#10b981' : '#ea4335';
+    if (showRoute) {
+      visRows.forEach((r, vi) => {
+        const curr = r.st;
+        const prev = (vi === 0 && activeDay !== 'ALL') ? r.prevStop : (vi > 0 ? visRows[vi - 1].st : null);
+        if (!prev || !curr || !hasValidCoords(prev) || !hasValidCoords(curr)) return;
+        const k = legKey(prev, curr);
+        const cachedGeo = roadGeoCache[k];
+        if (cachedGeo && cachedGeo.length > 1) {
+          L.polyline(cachedGeo, { color: '#1e3a8a', weight: 7, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
+          L.polyline(cachedGeo, { color: '#4285F4', weight: 4.5, opacity: 0.98, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
+        } else {
+          const straightPts = [[Number(prev.lat), Number(prev.lng)], [Number(curr.lat), Number(curr.lng)]];
+          L.polyline(straightPts, { color: '#4285F4', weight: 3.5, opacity: 0.7, dashArray: '7, 7' }).addTo(routeLayer);
+          pendingPairs.push([prev, curr]);
+        }
+      });
+    }
+
+    // Draw numbered markers for visible stops
+    visRows.forEach((r, vi) => {
+      const st = r.st;
+      if (!hasValidCoords(st)) return;
+      const num = activeDay === 'ALL' ? (r.idx + 1) : (vi + 1);
+      const bg = vi === 0 ? '#10b981' : '#ea4335';
+      const c = CATS[st.type] || CATS.travel;
+      const navUrl = stopPinUrl(st);
+
       const ic = L.divIcon({
         className: '',
-        html: `<div style="width:25px;height:25px;border-radius:50%;background:${bg};color:#ffffff;font-weight:900;font-size:11px;border:2.5px solid #ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 9px rgba(0,0,0,0.65);">${n}</div>`,
-        iconSize: [25, 25], iconAnchor: [12.5, 12.5]
+        html: `<div style="width:28px;height:28px;border-radius:50%;background:${bg};color:#fff;font-weight:900;font-size:12px;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.65);">${num}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
       });
-      const mk = L.marker([Number(r.st.lat), Number(r.st.lng)], { icon: ic, zIndexOffset: 600 })
-        .bindPopup(buildMarkerPopup(n, r))
+
+      const mk = L.marker([Number(st.lat), Number(st.lng)], { icon: ic })
+        .bindPopup(`<div style="min-width:190px;">
+          <div style="font-size:10.5px;color:#fcd34d;font-weight:800;margin-bottom:2px;">#${num} • ${c.emoji} ${esc(c.label)}</div>
+          <div style="font-weight:900;font-size:13px;margin-bottom:3px;">${esc(st.name)}</div>
+          <div style="font-size:11px;color:#93c5fd;margin-bottom:6px;">🟢 ถึง ${r.arr} น. ${r.isOvernight ? '• 🌙 พักค้างคืน' : `• 🚀 ออก ${r.dep} น.`}</div>
+          <a href="${esc(navUrl)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:6px 8px;border-radius:8px;background:#059669;color:#fff;font-weight:800;text-align:center;">🚀 นำทาง Google Maps</a>
+        </div>`)
         .addTo(routeLayer);
+
       routeStopMarkers[r.idx] = mk;
     });
 
-    // 2. แบ่งกลุ่มเส้นทางถนนจริงระหว่างจุดแวะที่มีตำแหน่งถูกต้อง
-    const chunks = [];
-    const rawStops = list.map(r => r.st);
-    if (activeDay !== 'ALL' && list[0] && list[0].prevStop && hasValidCoords(list[0].prevStop)) {
-      rawStops.unshift(list[0].prevStop);
-    }
-    const stepSize = 13;
-    for (let s = 0; s < rawStops.length - 1; s += stepSize) {
-      chunks.push(rawStops.slice(s, Math.min(rawStops.length, s + stepSize + 1)));
-    }
-
-    const allCached = chunks.every(ch => {
-      const gk = ch.map(s => `${Number(s.lat).toFixed(4)},${Number(s.lng).toFixed(4)}`).join('|');
-      return Boolean(roadGeoCache[gk]);
-    });
-    if (!allCached && rawStops.length > 1) {
-      if (capEl) capEl.textContent = `⏳ กำลังดึงเส้นทางถนนจริง...`;
-      drawGoogleStyleRoad(rawStops.map(s => [Number(s.lat), Number(s.lng)]), '', true);
-    }
-
-    let anyTimeUpdated = false;
-    const results = await Promise.all(chunks.map(ch => fetchDayRoadGeometry(ch)));
-    if (token !== routeFetchToken || !showRoute) return;
-
-    routeLayer.clearLayers();
-    chunks.forEach((ch, ci) => {
-      const res = results[ci];
-      if (res && res.latlngs && res.latlngs.length > 1) {
-        if (res.updatedLegs) anyTimeUpdated = true;
-        const gUrl = legDirUrl(ch[0], ch[ch.length - 1]);
-        drawGoogleStyleRoad(
-          res.latlngs,
-          `<div style="font-size:11.5px;"><b>🛣️ เส้นทางถนนจริง (${esc(ch[0].name)} ➔ ${esc(ch[ch.length-1].name)})</b><br><a href="${esc(gUrl)}" target="_blank" style="color:#60a5fa;font-weight:800;">เปิดเส้นทางนี้ใน Google Maps ↗</a></div>`,
-          false
-        );
-      } else {
-        drawGoogleStyleRoad(ch.map(s => [Number(s.lat), Number(s.lng)]), '', true);
-      }
-    });
-
-    const freshSched = calcSchedule(trip);
-    const freshList = (activeDay === 'ALL' ? freshSched.rows : freshSched.rows.filter(r => r.st.day === activeDay))
-      .filter(r => hasValidCoords(r.st));
-    freshList.forEach((r, i) => {
-      const n = activeDay === 'ALL' ? (r.idx + 1) : (i + 1);
-      const bg = i === 0 ? '#10b981' : '#ea4335';
-      const ic = L.divIcon({
-        className: '',
-        html: `<div style="width:25px;height:25px;border-radius:50%;background:${bg};color:#ffffff;font-weight:900;font-size:11px;border:2.5px solid #ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 9px rgba(0,0,0,0.65);">${n}</div>`,
-        iconSize: [25, 25], iconAnchor: [12.5, 12.5]
-      });
-      const mk = L.marker([Number(r.st.lat), Number(r.st.lng)], { icon: ic, zIndexOffset: 600 })
-        .bindPopup(buildMarkerPopup(n, r))
-        .addTo(routeLayer);
-      routeStopMarkers[r.idx] = mk;
-    });
-
-    if (capEl) capEl.textContent = `เส้นทางถนนจริง${lbl}: เปิด`;
-    if (anyTimeUpdated && currentTab === 'trip') {
-      renderTripPanel();
+    // Resolve actual highway geometry in background if uncached
+    if (showRoute && pendingPairs.length > 0) {
+      (async function() {
+        let anyNew = false;
+        for (let i = 0; i < pendingPairs.length; i++) {
+          if (token !== routeFetchToken) return;
+          const geo = await fetchLegRoadGeometry(pendingPairs[i][0], pendingPairs[i][1]);
+          if (geo && geo.length > 1) anyNew = true;
+        }
+        if (anyNew && token === routeFetchToken) {
+          renderRouteOnMap();
+          if (currentTab === 'trip') renderTripPanel();
+        }
+      })();
     }
   }
 
   // =========================================================================
-  // 5. TAB SWITCHING & MOBILE SHEET CONTROLS
+  // 5. PANEL TABS & MOBILE BOTTOM SHEET CONTROLS
   // =========================================================================
   window.switchTab = function(tab) {
-    currentTab = tab === 'search' ? 'search' : 'trip';
+    currentTab = (tab === 'search') ? 'search' : 'trip';
     const isSearch = currentTab === 'search';
 
-    document.getElementById('pane-search').classList.toggle('hidden', !isSearch);
-    document.getElementById('pane-trip').classList.toggle('hidden', isSearch);
+    document.getElementById('pane-search')?.classList.toggle('hidden', !isSearch);
+    document.getElementById('pane-trip')?.classList.toggle('hidden', isSearch);
 
-    document.getElementById('ptab-search').classList.toggle('active-search', isSearch);
-    document.getElementById('ptab-trip').classList.toggle('active-trip', !isSearch);
+    document.getElementById('ptab-search')?.classList.toggle('active-search', isSearch);
+    document.getElementById('ptab-trip')?.classList.toggle('active-trip', !isSearch);
 
-    document.getElementById('top-btn-search').classList.toggle('active-mode', isSearch);
-    document.getElementById('top-btn-trip').classList.toggle('active-mode', !isSearch);
+    document.getElementById('top-btn-search')?.classList.toggle('active-mode', isSearch);
+    document.getElementById('top-btn-trip')?.classList.toggle('active-mode', !isSearch);
 
-    document.getElementById('bnav-search').classList.toggle('active-sky', isSearch);
-    document.getElementById('bnav-trip').classList.toggle('active-amb', !isSearch);
+    document.getElementById('bnav-search')?.classList.toggle('active-sky', isSearch);
+    document.getElementById('bnav-trip')?.classList.toggle('active-amb', !isSearch);
 
-    if (sheetState === 'low' && window.innerWidth < 960) window.setSheet('mid');
-    if (isSearch) {
-      populateSearchDaySelect();
-      setTimeout(() => document.getElementById('search-inp')?.focus(), 120);
-    } else {
-      renderTripPanel();
-    }
+    populateSearchDaySelect();
+    if (!isSearch) renderTripPanel();
+    if (window.innerWidth < 960 && sheetState === 'low') window.setSheet('mid');
+    if (isSearch) setTimeout(() => document.getElementById('search-inp')?.focus(), 120);
   };
 
   window.setSheet = function(mode) {
     sheetState = mode;
-    const sh = document.getElementById('left-panel');
-    const tb = document.getElementById('panel-tabs-bar');
-    if (mode === 'low') {
-      sh.style.height = '15dvh'; tb.classList.add('hidden');
-    } else if (mode === 'high') {
-      sh.style.height = '82dvh'; tb.classList.remove('hidden');
-    } else {
-      sh.style.height = '55dvh'; tb.classList.remove('hidden');
+    const panel = document.getElementById('left-panel');
+    if (panel && window.innerWidth < 960) {
+      panel.style.height = mode === 'low' ? '17dvh' : (mode === 'high' ? '86dvh' : '55dvh');
     }
-    ['low','mid','high'].forEach(k => document.getElementById('m-' + k).classList.toggle('active', k === mode));
-    setTimeout(() => { if (map) map.invalidateSize(); }, 210);
+    ['low', 'mid', 'high'].forEach(m => {
+      document.getElementById('m-' + m)?.classList.toggle('active', m === mode);
+    });
+    if (map) setTimeout(() => map.invalidateSize(), 220);
   };
 
   // =========================================================================
-  // 6. FEATURE 1: ค้นหาสถานที่ (SEARCH PLACES ENGINE)
+  // 6. FEATURE 1: ค้นหาสถานที่ & GOOGLE MAPS LINK RESOLVER
   // =========================================================================
-  function inferCat(text) {
-    const t = String(text || '').toLowerCase();
-    if (/โรงแรม|รีสอร์ต|โฮสเทล|ที่พัก|hotel|resort|hostel/.test(t)) return 'hotel';
-    if (/กางเต็นท์|แคมป์|อุทยาน|camp/.test(t)) return 'camp';
-    if (/ปตท|ptt|ปั๊ม|จุดพักรถ|station/.test(t)) return 'both';
-    if (/อาบน้ำ|ห้องน้ำ/.test(t)) return 'shower';
+  function inferCat(txt) {
+    const s = String(txt || '').toLowerCase();
+    if (/โรงแรม|รีสอร์ต|รีสอร์ท|โฮสเทล|โฮมสเตย์|พูลวิลล่า|ที่พัก|hotel|resort|hostel|villa/.test(s)) return 'hotel';
+    if (/กางเต็นท์|แคมป์|อุทยาน|จุดชมวิวบนดอย|camp|tent/.test(s)) return 'camp';
+    if (/อาบน้ำ|ห้องน้ำ|shower/.test(s)) return 'shower';
+    if (/ปั๊ม|ปตท|ptt|บางจาก|จุดพักรถ|service area|7-eleven|เซเว่น/.test(s)) return 'sleep';
+    if (/บ้าน|หมู่บ้าน|จุดเริ่มต้น|home/.test(s)) return 'home';
     return 'travel';
   }
 
   function parseCoordsOrUrl(raw) {
-    const s = String(raw || '').trim();
-    if (!s) return null;
+    const str = String(raw || '').trim();
+    if (!str) return null;
+    const s = str.replace(/%21/gi, '!').replace(/%2C/gi, ',');
 
-    let placeTitle = '';
-    const nmMatch = s.match(/\/maps\/place\/([^/@?]+)/i);
+    let placeName = '';
+    const nmMatch = s.match(/\/maps\/place\/([^\/@?"]+)/i);
     if (nmMatch && nmMatch[1]) {
-      try { placeTitle = decodeURIComponent(nmMatch[1].replace(/\+/g, ' ')).trim(); } catch (e) {}
+      try {
+        const dec = decodeURIComponent(nmMatch[1].replace(/\+/g, ' ')).trim();
+        if (!/^-?\d+\.\d+/.test(dec)) placeName = dec;
+      } catch (e) {}
     }
 
-    let m = s.match(/!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-    if (!m) {
-      const all3d = [...s.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)];
-      if (all3d.length > 0) m = all3d[all3d.length - 1];
-    }
-    if (!m && !/query_place_id=|destination_place_id=/i.test(s)) {
-      m = s.match(/(?:[?&](?:q|query|ll|destination)=)(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
-    }
-    if (!m) {
-      m = s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) ||
-          s.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)$/);
+    const exact3d = s.match(/!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if (exact3d) {
+      return { lat: Number(parseFloat(exact3d[1]).toFixed(6)), lng: Number(parseFloat(exact3d[2]).toFixed(6)), name: placeName, exactPin: true };
     }
 
-    if (m) {
-      const lt = Number(parseFloat(m[1]).toFixed(6));
-      const ln = Number(parseFloat(m[2]).toFixed(6));
-      return {
-        name: placeTitle || 'หมุดจากลิงก์ Google Maps',
-        addr: 'ลิงก์จาก Google Maps',
-        lat: lt,
-        lng: ln,
-        cat: inferCat(placeTitle),
-        pid: isDirectUserGoogleMapsUrl(s) ? s : (extractCleanPlaceId(s) || '')
-      };
+    const all3d = Array.from(s.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g));
+    if (all3d.length > 0) {
+      const last = all3d[all3d.length - 1];
+      return { lat: Number(parseFloat(last[1]).toFixed(6)), lng: Number(parseFloat(last[2]).toFixed(6)), name: placeName, exactPin: true };
     }
 
-    const pid = extractCleanPlaceId(s);
-    if (pid) {
-      const hit = (getActiveTrip()?.stops || []).find(x => extractCleanPlaceId(x.pid) === pid) ||
-                  makeDefaultTrip().stops.find(x => x.pid === pid);
-      if (hit) return { name: hit.name, addr: hit.note, lat: hit.lat, lng: hit.lng, cat: hit.type, pid: isDirectUserGoogleMapsUrl(s) ? s : pid };
+    if (!/query_place_id=|destination_place_id=/i.test(s)) {
+      const qMatch = s.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/i);
+      if (qMatch) {
+        return { lat: Number(parseFloat(qMatch[1]).toFixed(6)), lng: Number(parseFloat(qMatch[2]).toFixed(6)), name: placeName, exactPin: true };
+      }
+    }
+
+    const atMatch = s.match(/@(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+    if (atMatch) {
+      return { lat: Number(parseFloat(atMatch[1]).toFixed(6)), lng: Number(parseFloat(atMatch[2]).toFixed(6)), name: placeName, exactPin: true };
+    }
+
+    const plain = s.match(/^\s*(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{2,3}\.\d{3,})\s*$/);
+    if (plain) {
+      const lt = parseFloat(plain[1]), ln = parseFloat(plain[2]);
+      if (Math.abs(lt) <= 90 && Math.abs(ln) <= 180) {
+        return { lat: Number(lt.toFixed(6)), lng: Number(ln.toFixed(6)), name: '', exactPin: true };
+      }
     }
     return null;
   }
 
-  // แกะตำแหน่งแผนที่เบื้องหลังจากลิงก์แชร์ Google Maps เช่น https://maps.app.goo.gl/QhPTw2z3VC1SZTpT9?g_st=ic
-  async function resolveGoogleLinkAsync(rawUrlOrPid, fallbackName) {
-    const cleanRaw = String(rawUrlOrPid || '').trim();
-    const preservedPid = isDirectUserGoogleMapsUrl(cleanRaw) ? cleanRaw : (extractCleanPlaceId(cleanRaw) || cleanRaw);
-    const local = parseCoordsOrUrl(cleanRaw);
-    if (local && hasValidCoords(local) && !/^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps)/i.test(cleanRaw)) {
-      local.pid = preservedPid;
-      return local;
+  async function resolveGoogleLinkAsync(rawLink, fallbackName) {
+    const raw = String(rawLink || '').trim();
+    const cleanFallback = cleanPlaceQueryName(fallbackName);
+    const cleanPid = extractCleanPlaceId(raw);
+
+    const direct = parseCoordsOrUrl(raw);
+    if (direct && hasValidCoords(direct)) {
+      const nm = cleanFallback || direct.name || 'หมุดจาก Google Maps';
+      return {
+        lat: direct.lat,
+        lng: direct.lng,
+        name: nm,
+        gmapName: direct.name || cleanFallback || '',
+        cat: inferCat(nm),
+        pid: isDirectUserGoogleMapsUrl(raw) ? raw : cleanPid,
+        resolvedPid: cleanPid,
+        exactPin: true
+      };
     }
 
-    // 1. แกะลิงก์สั้น maps.app.goo.gl ผ่าน Google Sheet Apps Script (หากเชื่อมต่อไว้)
-    if (gsheetCfg.url && cleanRaw) {
+    // Use connected Google Apps Script resolver for short links (maps.app.goo.gl)
+    if (gsheetCfg.url && /^https?:\/\//i.test(raw)) {
       try {
         const sep = gsheetCfg.url.indexOf('?') >= 0 ? '&' : '?';
-        const api = `${gsheetCfg.url}${sep}action=resolveUrl&url=${encodeURIComponent(cleanRaw)}&name=${encodeURIComponent(fallbackName || '')}&t=${Date.now()}`;
-        const res = await fetch(api);
-        const data = await res.json();
-        if (data && data.ok && data.found && data.result && !isNaN(data.result.lat) && !isNaN(data.result.lng)) {
-          return {
-            name: fallbackName || data.result.name || 'สถานที่จากลิงก์ Google Maps',
-            addr: 'ดึงข้อมูลจากลิงก์ Google Maps',
-            lat: Number(data.result.lat),
-            lng: Number(data.result.lng),
-            cat: inferCat((fallbackName || '') + ' ' + (data.result.name || '')),
-            pid: preservedPid || data.result.placeId || ''
-          };
-        }
-      } catch (err) {}
-    }
-
-    // 2. ค้นหาตำแหน่งแผนที่เบื้องหลังจากชื่อสถานที่ (กรณีไม่ได้ต่อ Sheet)
-    const qName = cleanPlaceQueryName(fallbackName || (local && local.name) || '');
-    if (qName) {
-      try {
-        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(qName)}&countryCode=THA&maxLocations=1&outFields=PlaceName,Place_addr&langCode=th&f=json`;
-        const r = await fetch(url);
-        if (r.ok) {
-          const j = await r.json();
-          const c = j && Array.isArray(j.candidates) && j.candidates[0];
-          if (c && c.location) {
+        const apiUrl = `${gsheetCfg.url}${sep}action=resolveUrl&url=${encodeURIComponent(raw)}&name=${encodeURIComponent(cleanFallback)}`;
+        const res = await fetch(apiUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.found && data.result && hasValidCoords(data.result)) {
+            const r = data.result;
+            const nm = cleanFallback || r.name || 'หมุดจาก Google Maps';
             return {
-              name: fallbackName || c.attributes?.PlaceName || qName,
-              addr: c.attributes?.Place_addr || '',
-              lat: Number(c.location.y.toFixed(6)),
-              lng: Number(c.location.x.toFixed(6)),
-              cat: inferCat(qName),
-              pid: preservedPid
+              lat: Number(r.lat),
+              lng: Number(r.lng),
+              name: nm,
+              gmapName: r.name || '',
+              cat: inferCat(nm),
+              pid: isDirectUserGoogleMapsUrl(raw) ? raw : (r.placeId || cleanPid),
+              resolvedPid: r.placeId || cleanPid,
+              exactPin: Boolean(r.exactPin !== false)
             };
           }
         }
       } catch (e) {}
     }
 
-    return local;
-  }
-
-  window.quickSearch = function(kw) {
-    const inp = document.getElementById('search-inp');
-    if (inp) inp.value = kw;
-    window.runPlaceSearch();
-  };
-
-  window.runPlaceSearch = async function() {
-    const inp = document.getElementById('search-inp');
-    const q = (inp ? inp.value : '').trim();
-    if (!q) {
-      toast('กรุณาพิมพ์ชื่อสถานที่หรือวางลิงก์ Google Maps', true);
-      return;
-    }
-    const box = document.getElementById('search-results');
-    if (box) {
-      box.innerHTML = `<div class="box-dark" style="text-align:center;color:#7dd3fc;padding:22px;">⏳ กำลังค้นหา "${esc(q)}"...</div>`;
-    }
-    const center = map ? map.getCenter() : { lat: 13.7563, lng: 100.5018 };
-    const found = [];
-
-    // 1. รองรับการวางลิงก์ https://maps.app.goo.gl/...?g_st=ic ในช่องค้นหาโดยตรง
-    const isGmapLink = isDirectUserGoogleMapsUrl(q);
-    const direct = isGmapLink ? await resolveGoogleLinkAsync(q, '') : parseCoordsOrUrl(q);
-    if (direct && hasValidCoords(direct)) {
-      found.push({
-        name: direct.name || 'หมุดจากลิงก์ Google Maps',
-        addr: direct.addr || 'ลิงก์ Google Maps',
-        lat: direct.lat,
-        lng: direct.lng,
-        cat: direct.cat || 'travel',
-        pid: isGmapLink ? q : (direct.pid || '')
-      });
-    } else if (isGmapLink) {
-      found.push({
-        name: 'หมุดจากลิงก์ Google Maps',
-        addr: q,
-        lat: center.lat,
-        lng: center.lng,
-        cat: 'travel',
-        pid: q
-      });
-    }
-
-    if (!isGmapLink) {
+    // Fallback geocoding by place name via ArcGIS World Geocoder
+    const queryText = cleanFallback || (!/^https?:\/\//i.test(raw) ? raw : '');
+    if (queryText) {
       try {
-        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(q)}&countryCode=THA&location=${center.lng},${center.lat}&maxLocations=14&outFields=PlaceName,Place_addr&langCode=th&f=json`;
-        const r = await fetch(url);
-        if (r.ok) {
-          const j = await r.json();
-          if (j && Array.isArray(j.candidates)) {
-            j.candidates.forEach(c => {
-              if (c.location && c.location.y && c.location.x) {
-                const nm = String(c.attributes?.PlaceName || c.address || q).trim();
-                const addr = String(c.attributes?.Place_addr || '').trim();
-                const lt = Number(c.location.y.toFixed(5)), ln = Number(c.location.x.toFixed(5));
-                if (!found.some(u => kmBetween(u.lat, u.lng, lt, ln) < 0.15 && u.name === nm)) {
-                  found.push({ name: nm, addr: addr, lat: lt, lng: ln, cat: inferCat(nm + ' ' + q), pid: '' });
-                }
-              }
-            });
+        const gUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(queryText)}&countryCode=THA&maxLocations=1&outFields=PlaceName,Place_addr,Type&langCode=th&f=json`;
+        const gRes = await fetch(gUrl);
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          const cand = gData && gData.candidates && gData.candidates[0];
+          if (cand && cand.location) {
+            const nm = cleanFallback || cand.attributes?.PlaceName || queryText;
+            return {
+              lat: Number(cand.location.y.toFixed(6)),
+              lng: Number(cand.location.x.toFixed(6)),
+              name: nm,
+              gmapName: cand.attributes?.PlaceName || nm,
+              addr: cand.attributes?.Place_addr || '',
+              cat: inferCat(nm + ' ' + (cand.attributes?.Type || '')),
+              pid: isDirectUserGoogleMapsUrl(raw) ? raw : cleanPid,
+              resolvedPid: cleanPid,
+              exactPin: false
+            };
           }
         }
       } catch (e) {}
+    }
+    return null;
+  }
 
-      if (found.length < 5) {
-        try {
-          const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${center.lat}&lon=${center.lng}&limit=10`);
-          if (r.ok) {
-            const j = await r.json();
-            if (j && Array.isArray(j.features)) {
-              j.features.forEach(f => {
-                if (!f.geometry || !Array.isArray(f.geometry.coordinates)) return;
-                const ln = Number(f.geometry.coordinates[0].toFixed(5));
-                const lt = Number(f.geometry.coordinates[1].toFixed(5));
-                if (lt < 5.5 || lt > 20.6 || ln < 97.2 || ln > 105.7) return;
-                const p = f.properties || {};
-                const nm = p.name || p.street || q;
-                const addr = [p.street, p.district, p.city].filter(Boolean).join(' • ');
-                if (!found.some(u => kmBetween(u.lat, u.lng, lt, ln) < 0.18)) {
-                  found.push({ name: nm, addr: addr, lat: lt, lng: ln, cat: inferCat(nm + ' ' + q), pid: '' });
-                }
-              });
-            }
-          }
-        } catch (e) {}
+  async function resolveAllShortLinksInBackground() {
+    if (shortLinksResolving) return;
+    const trip = getActiveTrip();
+    if (!trip || !Array.isArray(trip.stops)) return;
+
+    const targets = trip.stops.filter(st => {
+      const raw = String(st.pid || '').trim();
+      if (!hasValidCoords(st) && (raw || st.name)) return true;
+      if (isShortGoogleMapsUrl(raw) && st._resolvedV2 !== raw && gsheetCfg.url) return true;
+      return false;
+    });
+    if (!targets.length) return;
+
+    shortLinksResolving = true;
+    let changed = false;
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const st = targets[i];
+        const raw = String(st.pid || '').trim();
+        const res = await resolveGoogleLinkAsync(raw, st.name || '');
+        if (res && hasValidCoords(res)) {
+          st.lat = res.lat;
+          st.lng = res.lng;
+          if (res.gmapName) st._gmapName = res.gmapName;
+          if (res.resolvedPid) { st._resolvedPid = res.resolvedPid; st._verifiedPid = true; }
+          if (res.exactPin) st._exactPin = true;
+          st._resolvedLink = raw;
+          st._resolvedV2 = raw;
+          changed = true;
+        }
       }
+    } finally {
+      shortLinksResolving = false;
     }
 
-    searchResults = found;
-    renderSearchResults();
-  };
+    if (changed) {
+      roadGeoCache = {};
+      saveData(true);
+      renderRouteOnMap();
+      if (currentTab === 'trip') renderTripPanel();
+      if (!document.getElementById('day-nav-modal').classList.contains('hidden')) {
+        renderDayNavModalContent();
+      }
+    }
+  }
 
-  function renderSearchResults() {
+  function renderSearchResultsList() {
     const box = document.getElementById('search-results');
+    if (!box) return;
     if (searchLayer) searchLayer.clearLayers();
     searchMarkers = [];
 
     if (!searchResults.length) {
-      box.innerHTML = `<div class="box-dark" style="text-align:center;color:#fca5a5;padding:20px;">ไม่พบสถานที่ที่ค้นหา ลองระบุชื่อจังหวัดเพิ่มเติม หรือวางลิงก์จาก Google Maps ครับ</div>`;
+      box.innerHTML = `<div class="box-dark" style="text-align:center;color:#fca5a5;padding:22px 14px;">ไม่พบสถานที่ที่ค้นหา ลองพิมพ์ชื่อจังหวัดเพิ่มเติม หรือวางลิงก์ Google Maps โดยตรง</div>`;
       return;
     }
 
-    const center = map ? map.getCenter() : { lat: 13.7563, lng: 100.5018 };
-
+    const pts = [];
     box.innerHTML = searchResults.map((r, i) => {
       const c = CATS[r.cat] || CATS.travel;
-      const km = kmBetween(center.lat, center.lng, r.lat, r.lng).toFixed(1);
-      const pinHref = stopPinUrl(r);
-      return `<div class="card" onclick="focusSearchPin(${i})">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-          <span class="tag" style="background:${c.bg};color:${c.fg};">${c.emoji} ${c.label}</span>
-          <span style="font-size:11px;color:#7dd3fc;font-weight:700;">ห่างกึ่งกลางแผนที่ ${km} กม.</span>
-        </div>
-        <div style="font-weight:800;font-size:13.5px;line-height:1.35;">${esc(r.name)}</div>
-        ${r.addr ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px;">📍 ${esc(r.addr)}</div>` : ''}
-        <div class="grid3" style="margin-top:9px;" onclick="event.stopPropagation()">
-          <button type="button" class="btn btn-ghost" style="height:30px;" onclick="focusSearchPin(${i})">📍 ดูแผนที่</button>
-          <a href="${esc(pinHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-em" style="height:30px;">🚀 นำทาง</a>
-          <button type="button" class="btn btn-amb" style="height:30px;" onclick="addSearchPlaceToTrip(${i})">+ ลงทริป</button>
-        </div>
-      </div>`;
-    }).join('');
+      const navUrl = stopPinUrl({ name: r.name, lat: r.lat, lng: r.lng, pid: r.pid });
 
-    if (map && searchLayer && typeof L !== 'undefined') {
-      const boundsPts = [];
-      searchResults.forEach((r, i) => {
-        if (!hasValidCoords(r)) return;
-        boundsPts.push([r.lat, r.lng]);
-        const c = CATS[r.cat] || CATS.travel;
-        const pinHref = stopPinUrl(r);
+      if (map && searchLayer && typeof L !== 'undefined' && hasValidCoords(r)) {
+        pts.push([r.lat, r.lng]);
         const ic = L.divIcon({
           className: '',
-          html: `<div style="width:28px;height:28px;border-radius:50%;background:#0ea5e9;color:#04121d;font-weight:900;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,0.6);">${c.emoji.slice(0,2)}</div>`,
-          iconSize: [28, 28], iconAnchor: [14, 14]
+          html: `<div style="width:26px;height:26px;border-radius:50%;background:#0ea5e9;color:#04121d;font-weight:900;font-size:13px;border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 9px rgba(0,0,0,0.65);">${c.emoji.slice(0,2)}</div>`,
+          iconSize: [26, 26], iconAnchor: [13, 13]
         });
-        const mk = L.marker([r.lat, r.lng], { icon: ic, zIndexOffset: 700 })
-          .bindPopup(`<div style="min-width:190px;">
-            <div style="font-size:10.5px;color:#7dd3fc;font-weight:800;">🔍 ผลการค้นหา</div>
-            <div style="font-weight:800;margin:3px 0 7px;">${esc(r.name)}</div>
-            <div style="display:flex;gap:5px;">
-              <a href="${esc(pinHref)}" target="_blank" rel="noopener noreferrer" style="flex:1;padding:5px;border-radius:7px;background:#059669;color:#fff;font-weight:700;text-align:center;">🚀 นำทาง</a>
-              <button type="button" onclick="addSearchPlaceToTrip(${i})" style="padding:5px 9px;border-radius:7px;background:#f59e0b;color:#000;font-weight:800;">+ ลงทริป</button>
+        const mk = L.marker([r.lat, r.lng], { icon: ic })
+          .bindPopup(`<div style="min-width:185px;">
+            <div style="font-weight:900;font-size:12.5px;margin-bottom:3px;">${esc(r.name)}</div>
+            ${r.addr ? `<div style="font-size:11px;color:#cbd5e1;margin-bottom:6px;">${esc(r.addr)}</div>` : ''}
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+              <a href="${esc(navUrl)}" target="_blank" rel="noopener noreferrer" style="padding:6px;border-radius:8px;background:#059669;color:#fff;font-weight:800;text-align:center;">🚀 นำทาง</a>
+              <button type="button" onclick="addSearchPlaceToTrip(${i})" style="padding:6px;border-radius:8px;background:#f59e0b;color:#090d16;font-weight:900;">+ ลงทริป</button>
             </div>
           </div>`)
           .addTo(searchLayer);
         searchMarkers[i] = mk;
-      });
-      if (boundsPts.length === 1) map.flyTo(boundsPts[0], 14, { duration: 0.65 });
-      else if (boundsPts.length > 1) map.fitBounds(L.latLngBounds(boundsPts), { padding: [40, 40], maxZoom: 14 });
+      }
+
+      return `<div class="card" onclick="focusSearchPin(${i})">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+          <div style="min-width:0;flex:1;">
+            <span class="tag" style="background:${c.bg};color:${c.fg};margin-bottom:4px;">${c.emoji} ${c.label}</span>
+            <div style="font-weight:800;font-size:13px;">${esc(r.name)}</div>
+            ${r.addr ? `<div style="font-size:11px;color:#94a3b8;margin-top:2px;">${esc(r.addr)}</div>` : ''}
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:8px;" onclick="event.stopPropagation()">
+          <a href="${esc(navUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-em" style="height:30px;font-size:11.5px;">🚀 นำทาง</a>
+          <button type="button" class="btn btn-amb" style="height:30px;font-size:11.5px;" onclick="addSearchPlaceToTrip(${i})">+ ลงทริป</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    if (map && pts.length && typeof L !== 'undefined') {
+      if (pts.length === 1) map.flyTo(pts[0], 14, { duration: 0.6 });
+      else map.fitBounds(L.latLngBounds(pts), { padding: [36, 36] });
     }
   }
+
+  window.quickSearch = function(q) {
+    const inp = document.getElementById('search-inp');
+    if (inp) inp.value = q;
+    window.runPlaceSearch();
+  };
+
+  window.runPlaceSearch = async function() {
+    const q = (document.getElementById('search-inp')?.value || '').trim();
+    const box = document.getElementById('search-results');
+    if (!q) { toast('กรุณาพิมพ์ชื่อสถานที่ หรือวางลิงก์ Google Maps', true); return; }
+
+    if (box) box.innerHTML = `<div class="box-dark" style="text-align:center;color:#7dd3fc;padding:24px 14px;">⏳ กำลังค้นหา "${esc(q)}"...</div>`;
+
+    if (/^https?:\/\//i.test(q) || parseCoordsOrUrl(q)) {
+      const resolved = await resolveGoogleLinkAsync(q, '');
+      if (resolved && hasValidCoords(resolved)) {
+        searchResults = [{
+          name: resolved.gmapName || resolved.name || 'หมุดจากลิงก์ Google Maps',
+          addr: resolved.addr || 'ลิงก์ Google Maps',
+          lat: resolved.lat,
+          lng: resolved.lng,
+          cat: resolved.cat || 'travel',
+          pid: isDirectUserGoogleMapsUrl(q) ? q : (resolved.pid || '')
+        }];
+        renderSearchResultsList();
+        return;
+      }
+    }
+
+    const found = [];
+    try {
+      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(q)}&countryCode=THA&maxLocations=12&outFields=PlaceName,Place_addr,Type&langCode=th&f=json`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        (data.candidates || []).forEach(c => {
+          if (!c.location) return;
+          const nm = c.attributes?.PlaceName || c.address || q;
+          const ad = c.attributes?.Place_addr || '';
+          if (!found.some(x => kmBetween(x.lat, x.lng, c.location.y, c.location.x) < 0.08 && x.name === nm)) {
+            found.push({
+              name: nm,
+              addr: ad,
+              lat: Number(c.location.y.toFixed(6)),
+              lng: Number(c.location.x.toFixed(6)),
+              cat: inferCat(nm + ' ' + ad + ' ' + (c.attributes?.Type || '')),
+              pid: ''
+            });
+          }
+        });
+      }
+    } catch (e) {}
+
+    if (!found.length) {
+      try {
+        const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q + ' Thailand')}&limit=10`;
+        const pRes = await fetch(pUrl);
+        if (pRes.ok) {
+          const pData = await pRes.json();
+          (pData.features || []).forEach(f => {
+            const coords = f.geometry?.coordinates;
+            const props = f.properties || {};
+            if (!coords) return;
+            const nm = props.name || q;
+            const ad = [props.district, props.city, props.state].filter(Boolean).join(' ');
+            found.push({
+              name: nm,
+              addr: ad,
+              lat: Number(coords[1].toFixed(6)),
+              lng: Number(coords[0].toFixed(6)),
+              cat: inferCat(nm + ' ' + (props.osm_value || '')),
+              pid: ''
+            });
+          });
+        }
+      } catch (e) {}
+    }
+
+    searchResults = found;
+    renderSearchResultsList();
+  };
 
   window.focusSearchPin = function(i) {
     const r = searchResults[i];
@@ -2504,19 +2562,18 @@ function createJsonResponse(obj) {
     const visDays = activeDay === 'ALL' ? tripDays : tripDays.filter(d => d.id === activeDay);
     const hotels = sched.rows.filter(r => r.cost > 0);
 
-    let dayRoute = 'https://www.google.com/maps';
-    const validVis = vis.filter(r => hasValidCoords(r.st));
-    if (validVis.length === 1 && (!validVis[0].prevStop || !hasValidCoords(validVis[0].prevStop))) {
-      dayRoute = stopPinUrl(validVis[0].st);
-    } else if (validVis.length >= 1) {
-      const sub = validVis.slice(0, 8).map(r => r.st);
-      if (activeDay !== 'ALL' && validVis[0].prevStop && hasValidCoords(validVis[0].prevStop)) {
-        sub.unshift(validVis[0].prevStop);
+    // สร้างชุดจุดแวะสำหรับปุ่ม "นำทางทั้งวัน" เฉพาะวันที่เลือก (ไม่นำทุกวันมารวมปนกันและไม่ส่งพิกัดคร่าวๆ)
+    let singleDayStops = [];
+    let activeDayMeta = null;
+    if (activeDay !== 'ALL') {
+      activeDayMeta = getDayMeta(trip, activeDay);
+      singleDayStops = vis.map(r => r.st);
+      if (vis[0] && vis[0].prevStop) {
+        singleDayStops.unshift(vis[0].prevStop);
       }
-      const limited = sub.slice(0, 9);
-      const wp = limited.slice(1, -1).map(s => `${Number(s.lat).toFixed(6)},${Number(s.lng).toFixed(6)}`).join('|');
-      dayRoute = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(Number(limited[0].lat).toFixed(6) + ',' + Number(limited[0].lng).toFixed(6))}&destination=${encodeURIComponent(Number(limited[limited.length-1].lat).toFixed(6) + ',' + Number(limited[limited.length-1].lng).toFixed(6))}&travelmode=driving${wp ? '&waypoints=' + encodeURIComponent(wp) : ''}`;
     }
+    const canDirectSingleDayNav = (activeDay !== 'ALL' && singleDayStops.length >= 1 && singleDayStops.length <= 9);
+    const dayRoute = canDirectSingleDayNav ? buildStopsDirectionsUrl(singleDayStops, false) : '#';
 
     const dayTabs = [
       `<button type="button" class="chip ${activeDay === 'ALL' ? 'active-amb' : ''}" onclick="setTripDay('ALL')">ทุกวัน (${tripDays.length} วัน)</button>`,
@@ -2524,7 +2581,7 @@ function createJsonResponse(obj) {
         const cnt = trip.stops.filter(s => s.day === d.id).length;
         return `<button type="button" class="chip ${activeDay === d.id ? 'active-amb' : ''}" onclick="setTripDay('${esc(d.id)}')">${esc(d.s)} (${cnt})</button>`;
       }),
-      `<button type="button" class="chip" style="border-color:rgba(16,185,129,0.55);color:#6ee7b7;font-weight:800;" onclick="quickAddTravelDay()">+ เพิ่มวัน</button>`
+      ...(showTripTools ? [`<button type="button" class="chip" style="border-color:rgba(16,185,129,0.55);color:#6ee7b7;font-weight:800;" onclick="quickAddTravelDay()">+ เพิ่มวัน</button>`] : [])
     ].join('');
 
     let runningVisNum = 0;
@@ -2535,8 +2592,8 @@ function createJsonResponse(obj) {
       const head = `<div class="box-dark" style="display:flex;justify-content:space-between;align-items:center;gap:6px;border-color:rgba(245,158,11,0.45);margin-top:4px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1;">
           <b style="color:#fcd34d;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">✅ ${esc(d.f)}</b>
-          <button type="button" class="pill-btn" style="height:22px;padding:0 6px;font-size:10px;color:#7dd3fc;border-color:rgba(56,189,248,0.4);" onclick="openEditSingleDayModal('${esc(d.id)}')" title="แก้ไขวันที่ / รายละเอียดวันเดินทาง">✏️ วัน</button>
-          <button type="button" class="pill-btn" style="height:22px;padding:0 6px;font-size:10px;color:#fca5a5;border-color:rgba(239,68,68,0.35);" onclick="openDeleteDayModal('${esc(d.id)}')" title="ลบวันเดินทางนี้">🗑️</button>
+          ${showTripTools ? `<button type="button" class="pill-btn" style="height:22px;padding:0 6px;font-size:10px;color:#7dd3fc;border-color:rgba(56,189,248,0.4);" onclick="openEditSingleDayModal('${esc(d.id)}')" title="แก้ไขวันที่ / รายละเอียดวันเดินทาง">✏️ วัน</button>
+          <button type="button" class="pill-btn" style="height:22px;padding:0 6px;font-size:10px;color:#fca5a5;border-color:rgba(239,68,68,0.35);" onclick="openDeleteDayModal('${esc(d.id)}')" title="ลบวันเดินทางนี้">🗑️</button>` : ''}
         </div>
         <label style="display:flex;align-items:center;gap:4px;font-size:10.5px;color:#94a3b8;flex-shrink:0;">
           ล้อหมุน:
@@ -2642,58 +2699,84 @@ function createJsonResponse(obj) {
       ? activeDay
       : (tripDays[tripDays.length - 1]?.id || 'D1');
 
-    container.innerHTML = `
-      <div class="gs-bar">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <div style="font-size:11.5px;font-weight:800;color:${gsheetCfg.url ? '#6ee7b7' : '#cbd5e1'};min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-            ${gsheetSyncing ? '⏳ กำลังซิงค์ Google Sheet...' : (gsheetCfg.url ? `🟢 Google Sheet DB (${esc(gsheetCfg.userKey)})` : '⚪ Google Sheet DB (ยังไม่ได้เชื่อมต่อ)')}
-          </div>
-          <span style="font-size:10px;color:#94a3b8;flex-shrink:0;">${gsheetCfg.lastSync ? 'ซิงค์: ' + esc(gsheetCfg.lastSync) : 'ฟรี 100%'}</span>
-        </div>
-        <div class="grid3">
-          <button type="button" class="pill-btn pill-em" style="height:27px;justify-content:center;font-size:11px;" onclick="pushTripsToGSheet(false)">☁️ บันทึกขึ้น Sheet</button>
-          <button type="button" class="pill-btn pill-sky" style="height:27px;justify-content:center;font-size:11px;" onclick="pullTripsFromGSheet(false)">📥 ดึงจาก Sheet</button>
-          <button type="button" class="pill-btn" style="height:27px;justify-content:center;font-size:11px;" onclick="openGSheetModal()">⚙️ ตั้งค่า Sheet</button>
-        </div>
-      </div>
+    const navBtnHtml = canDirectSingleDayNav
+      ? `<div style="display:flex;gap:4px;">
+          <a href="${esc(dayRoute)}" target="_blank" rel="noopener noreferrer" class="btn btn-amb" style="height:32px;flex:1;">🚀 นำทางทั้งวัน (${esc(activeDayMeta.s)})</a>
+          <button type="button" class="pill-btn pill-amb" style="height:32px;padding:0 8px;" onclick="openDayNavModal('${esc(activeDay)}')" title="ตัวเลือกจุดเริ่มต้น GPS / ดูรายจุด">📍</button>
+        </div>`
+      : `<button type="button" class="btn btn-amb" style="height:32px;" onclick="openDayNavModal(${activeDay !== 'ALL' ? `'${esc(activeDay)}'` : ''})">🚀 นำทางทั้งวัน${activeDayMeta ? ' (' + esc(activeDayMeta.s) + ')' : ''}</button>`;
 
-      <!-- Trip Selector + Edit Title + Delete Trip + Create New Trip -->
+    const toolsPanelHtml = showTripTools ? `
+      <div class="box-dark" style="display:flex;flex-direction:column;gap:8px;border-color:rgba(245,158,11,0.45);padding:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b style="font-size:11.5px;color:#fcd34d;">⚙️ เมนูตั้งค่า & จัดการทริป</b>
+          <button type="button" class="pill-btn" style="height:22px;padding:0 8px;font-size:10.5px;color:#94a3b8;" onclick="toggleTripTools()">ซ่อน ▲</button>
+        </div>
+
+        <!-- จัดการชื่อทริป / ลบทริป / สร้างทริปใหม่ -->
+        <div class="grid3">
+          <button type="button" class="pill-btn" style="height:30px;justify-content:center;color:#fcd34d;border-color:rgba(245,158,11,0.45);" onclick="openEditTripTitleModal()">✏️ แก้ชื่อทริป</button>
+          <button type="button" class="pill-btn" style="height:30px;justify-content:center;color:#fca5a5;border-color:rgba(239,68,68,0.45);" onclick="openDeleteTripModal()">🗑️ ลบทริปนี้</button>
+          <button type="button" class="btn btn-em" style="height:30px;font-size:11.5px;" onclick="openCreateTripModal()">+ ทริปใหม่</button>
+        </div>
+
+        <!-- จัดการวันเดินทาง & ย้ายทริปเข้าวันเดินทาง -->
+        <div class="grid2">
+          <button type="button" class="btn btn-ghost" style="height:31px;color:#7dd3fc;border-color:rgba(56,189,248,0.4);font-size:11.5px;" onclick="openDayManagerModal()">📅 จัดการวันเดินทาง</button>
+          <button type="button" class="btn btn-ghost" style="height:31px;color:#fcd34d;border-color:rgba(245,158,11,0.4);font-size:11.5px;" onclick="openMoveTripModal()">📂 ย้ายทริปเข้าวันเดินทาง</button>
+        </div>
+
+        <!-- ตั้งค่าเตือนเสียงล่วงหน้า 5 นาที & ทดสอบเสียง -->
+        <div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:5px;border-color:rgba(245,158,11,0.35);padding:7px 9px;">
+          <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:#fcd34d;font-size:11px;cursor:pointer;">
+            <input type="checkbox" ${voiceOn ? 'checked' : ''} onchange="toggleVoice(this.checked)"> 🔔 เตือนเสียง 5 นาที
+          </label>
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="pill-btn pill-amb" style="height:25px;padding:0 7px;" onclick="testVoice()">🔊 ทดสอบเสียง</button>
+            <button type="button" class="pill-btn pill-sky" style="height:25px;padding:0 7px;" onclick="simFiveMinAlert()">⚡ จำลอง 5น.</button>
+          </div>
+        </div>
+
+        <!-- Google Sheet Cloud DB -->
+        <div class="gs-bar">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div style="font-size:11px;font-weight:800;color:${gsheetCfg.url ? '#6ee7b7' : '#cbd5e1'};min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              ${gsheetSyncing ? '⏳ กำลังซิงค์ Google Sheet...' : (gsheetCfg.url ? `🟢 Google Sheet DB (${esc(gsheetCfg.userKey)})` : '⚪ Google Sheet DB (ยังไม่ได้เชื่อมต่อ)')}
+            </div>
+            <span style="font-size:10px;color:#94a3b8;flex-shrink:0;">${gsheetCfg.lastSync ? 'ซิงค์: ' + esc(gsheetCfg.lastSync) : 'ฟรี 100%'}</span>
+          </div>
+          <div class="grid3">
+            <button type="button" class="pill-btn pill-em" style="height:27px;justify-content:center;font-size:11px;" onclick="pushTripsToGSheet(false)">☁️ บันทึกขึ้น Sheet</button>
+            <button type="button" class="pill-btn pill-sky" style="height:27px;justify-content:center;font-size:11px;" onclick="pullTripsFromGSheet(false)">📥 ดึงจาก Sheet</button>
+            <button type="button" class="pill-btn" style="height:27px;justify-content:center;font-size:11px;" onclick="openGSheetModal()">⚙️ ตั้งค่า Sheet</button>
+          </div>
+        </div>
+      </div>` : '';
+
+    container.innerHTML = `
+      <!-- Compact Trip Selector + Collapsible Settings Toggle -->
       <div class="row-gap">
         <select class="inp" onchange="switchTrip(this.value)" style="font-weight:700;height:34px;min-width:0;flex:1;">
           ${trips.map(t => `<option value="${esc(t.id)}" ${t.id === trip.id ? 'selected' : ''}>${esc(t.title)} (${(t.stops||[]).length} จุด)</option>`).join('')}
         </select>
-        <button type="button" class="pill-btn" style="height:34px;padding:0 9px;color:#fcd34d;border-color:rgba(245,158,11,0.45);" onclick="openEditTripTitleModal()" title="แก้ไขชื่อทริป">✏️</button>
-        <button type="button" class="pill-btn" style="height:34px;padding:0 9px;color:#fca5a5;border-color:rgba(239,68,68,0.45);" onclick="openDeleteTripModal()" title="ลบทริปนี้">🗑️</button>
-        <button type="button" class="btn btn-em" style="width:auto;height:34px;white-space:nowrap;padding:0 11px;" onclick="openCreateTripModal()">+ ทริปใหม่</button>
+        <button type="button" class="pill-btn ${showTripTools ? 'pill-amb active-mode' : ''}" style="height:34px;padding:0 11px;border-color:${showTripTools ? '#fcd34d' : 'rgba(245,158,11,0.45)'};color:${showTripTools ? '#060a13' : '#fcd34d'};" onclick="toggleTripTools()">
+          ⚙️ ${showTripTools ? 'ซ่อนตั้งค่า ▲' : 'ตั้งค่า ▾'}
+        </button>
       </div>
 
-      <!-- Travel Day Filter Chips & Quick Add Day -->
+      ${toolsPanelHtml}
+
+      <!-- Travel Day Filter Chips -->
       <div class="chips-row no-scroll">${dayTabs}</div>
-
-      <!-- Manage Travel Days & Move Trip Under Travel Day Buttons -->
-      <div class="grid2">
-        <button type="button" class="btn btn-ghost" style="height:31px;color:#7dd3fc;border-color:rgba(56,189,248,0.4);font-size:11.5px;" onclick="openDayManagerModal()">📅 จัดการวันเดินทาง</button>
-        <button type="button" class="btn btn-ghost" style="height:31px;color:#fcd34d;border-color:rgba(245,158,11,0.4);font-size:11.5px;" onclick="openMoveTripModal()">📂 ย้ายทริปเข้าวันเดินทาง</button>
-      </div>
 
       <div class="grid2">
         <button type="button" class="btn btn-ghost" style="height:32px;color:#fcd34d;" onclick="zoomTripOnMap()">🗺️ ซูมเส้นทางบนแผนที่</button>
-        <a href="${esc(dayRoute)}" target="_blank" rel="noopener" class="btn btn-amb" style="height:32px;">🚀 นำทางทั้งวัน</a>
-      </div>
-
-      <div class="box-dark" style="display:flex;justify-content:space-between;align-items:center;gap:5px;border-color:rgba(245,158,11,0.4);padding:8px 9px;">
-        <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:#fcd34d;font-size:11px;">
-          <input type="checkbox" ${voiceOn ? 'checked' : ''} onchange="toggleVoice(this.checked)"> 🔔 เตือนเสียงก่อน 5 นาที
-        </label>
-        <div style="display:flex;gap:4px;">
-          <button type="button" class="pill-btn pill-amb" style="height:25px;padding:0 7px;" onclick="testVoice()">🔊 ทดสอบเสียง</button>
-          <button type="button" class="pill-btn pill-sky" style="height:25px;padding:0 7px;" onclick="simFiveMinAlert()">⚡ จำลอง 5น.</button>
-        </div>
+        ${navBtnHtml}
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
         ${cardsHtml || `<div class="box-dark" style="text-align:center;color:#94a3b8;padding:18px;">
-          ยังไม่มีวันเดินทาง กด <b>📅 จัดการวันเดินทาง</b> เพื่อเพิ่มวันได้เลย
+          ยังไม่มีวันเดินทาง กดปุ่ม <b>⚙️ ตั้งค่า ▾</b> ➔ <b>📅 จัดการวันเดินทาง</b> เพื่อเพิ่มวันได้เลย
         </div>`}
       </div>
 
@@ -2733,7 +2816,7 @@ function createJsonResponse(obj) {
       <div class="box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <b style="color:#e2e8f0;">🎒 เช็กลิสต์เตรียมของเดินทาง</b>
-          <button type="button" class="pill-btn" style="height:23px;font-size:10px;color:#fca5a5;" onclick="resetDefaultTrip()">↺ รีเซ็ตทริปเหนือ 69</button>
+          <button type="button" class="pill-btn" style="height:23px;font-size:10px;color:#fca5a5;" onclick="resetDefaultTrip()">↺ รีเซ็ตทริปตัวอย่าง (กรุงเทพ-ระยอง)</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:5px;">
           ${gearList.map((g, gi) => `<label style="display:flex;align-items:center;gap:7px;font-size:11.5px;cursor:pointer;${g.done ? 'color:#6ee7b7;text-decoration:line-through;' : 'color:#e2e8f0;'}">
@@ -2779,6 +2862,97 @@ function createJsonResponse(obj) {
     renderRouteOnMap();
     renderTripPanel();
     window.zoomTripOnMap(true);
+    resolveAllShortLinksInBackground();
+  };
+
+  window.toggleTripTools = function() {
+    showTripTools = !showTripTools;
+    try { localStorage.setItem('meerang_show_tools_v1', showTripTools ? '1' : '0'); } catch (e) {}
+    renderTripPanel();
+  };
+
+  function splitStopsIntoNavChunks(stopsArr) {
+    const chunks = [];
+    if (!stopsArr || !stopsArr.length) return chunks;
+    if (stopsArr.length <= 9) return [stopsArr];
+    for (let i = 0; i < stopsArr.length - 1; i += 8) {
+      const slice = stopsArr.slice(i, Math.min(stopsArr.length, i + 9));
+      if (slice.length >= 2 || chunks.length === 0) chunks.push(slice);
+    }
+    return chunks;
+  }
+
+  function renderDayNavModalContent(filterDayId) {
+    const box = document.getElementById('dn-days-box');
+    const subEl = document.getElementById('dn-sub-status');
+    if (!box) return;
+
+    const trip = getActiveTrip();
+    const tripDays = getTripDays(trip);
+    const sched = calcSchedule(trip);
+    const targetDayId = filterDayId || (activeDay !== 'ALL' ? activeDay : '');
+    const daysToShow = targetDayId ? tripDays.filter(d => d.id === targetDayId) : tripDays;
+
+    if (subEl) {
+      subEl.textContent = shortLinksResolving
+        ? '⏳ กำลังแกะพิกัดหมุดจริงจากลิงก์ Google Maps...'
+        : (targetDayId ? 'เลือกโหมดจุดเริ่มต้นสำหรับนำทางวันนี้ (หมุดตรงตาม Google Maps)' : 'เลือกวันที่ต้องการนำทาง (แอป Google Maps รองรับสูงสุด 9 จุดต่อช่วง)');
+    }
+
+    const htmlList = daysToShow.map(d => {
+      const dayRows = sched.rows.filter(r => r.st.day === d.id);
+      if (!dayRows.length) return '';
+
+      const plannedStops = dayRows.map(r => r.st);
+      if (dayRows[0].prevStop) {
+        plannedStops.unshift(dayRows[0].prevStop);
+      }
+      const gpsStops = dayRows.map(r => r.st);
+
+      const plannedChunks = splitStopsIntoNavChunks(plannedStops);
+      const gpsChunks = splitStopsIntoNavChunks(gpsStops);
+
+      const stopsPreview = dayRows.map((r, idx) => `${idx + 1}. ${esc(r.st.name)}`).join(' ➔ ');
+
+      const plannedBtns = plannedChunks.map((ch, ci) => {
+        const u = buildStopsDirectionsUrl(ch, false);
+        const suffix = plannedChunks.length > 1 ? ` (ช่วงที่ ${ci + 1}/${plannedChunks.length})` : '';
+        return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="btn btn-amb" style="height:33px;font-size:11.5px;">🚀 นำทางตามแผนทั้งวัน${suffix}</a>`;
+      }).join('');
+
+      const gpsBtns = gpsChunks.map((ch, ci) => {
+        const u = buildStopsDirectionsUrl(ch, true);
+        const suffix = gpsChunks.length > 1 ? ` (ช่วงที่ ${ci + 1}/${gpsChunks.length})` : '';
+        return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="height:31px;font-size:11px;color:#7dd3fc;border-color:rgba(56,189,248,0.45);">📍 เริ่มจาก GPS ปัจจุบัน${suffix}</a>`;
+      }).join('');
+
+      return `<div class="box-dark" style="display:flex;flex-direction:column;gap:6px;border-color:rgba(245,158,11,0.4);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <b style="color:#fcd34d;font-size:12px;">📅 ${esc(d.f)}</b>
+          <span class="tag" style="background:rgba(16,185,129,0.16);color:#6ee7b7;">${dayRows.length} จุดแวะ</span>
+        </div>
+        <div style="font-size:11px;color:#cbd5e1;line-height:1.45;">${stopsPreview}</div>
+        <div style="display:flex;flex-direction:column;gap:5px;margin-top:2px;">
+          ${plannedBtns}
+          ${gpsBtns}
+        </div>
+      </div>`;
+    }).filter(Boolean).join('');
+
+    box.innerHTML = htmlList || `<div class="box-dark" style="text-align:center;color:#94a3b8;padding:18px;">ยังไม่มีจุดแวะสำหรับนำทาง</div>`;
+    if (targetDayId && tripDays.length > 1) {
+      box.innerHTML += `<button type="button" class="btn btn-ghost" style="height:31px;font-size:11.5px;" onclick="openDayNavModal('')">📅 ดูตัวเลือกนำทางของทุกวัน (${tripDays.length} วัน)</button>`;
+    }
+  }
+
+  window.openDayNavModal = function(dayId) {
+    document.getElementById('day-nav-modal').classList.remove('hidden');
+    renderDayNavModalContent(dayId || '');
+    resolveAllShortLinksInBackground();
+  };
+
+  window.closeDayNavModal = function() {
+    document.getElementById('day-nav-modal').classList.add('hidden');
   };
 
   // =========================================================================
@@ -2902,7 +3076,7 @@ function createJsonResponse(obj) {
           <input type="date" class="inp" style="height:30px;font-size:11.5px;" value="${esc(d.date || '')}" onchange="inlineUpdateDayField('${esc(d.id)}','date',this.value)">
           <input type="time" class="inp" style="height:30px;font-size:11.5px;" value="${esc(stTime)}" onchange="inlineUpdateDayField('${esc(d.id)}','time',this.value)">
         </div>
-        <input type="text" class="inp" style="height:30px;font-size:11.5px;" value="${esc(d.title || '')}" placeholder="รายละเอียดวันเดินทาง (เช่น ระยอง → พิษณุโลก)..." onchange="inlineUpdateDayField('${esc(d.id)}','title',this.value)">
+        <input type="text" class="inp" style="height:30px;font-size:11.5px;" value="${esc(d.title || '')}" placeholder="รายละเอียดวันเดินทาง (เช่น กรุงเทพ → ระยอง)..." onchange="inlineUpdateDayField('${esc(d.id)}','title',this.value)">
       </div>`;
     }).join('');
   }
@@ -3305,12 +3479,12 @@ function createJsonResponse(obj) {
 
   window.resetDefaultTrip = function() {
     trips = [makeDefaultTrip()];
-    activeTripId = 'trip_north_69';
+    activeTripId = 'trip_bkk_ryg';
     activeDay = 'ALL';
     roadGeoCache = {};
     saveData(); populateSearchDaySelect(); updateTripCounters(); renderRouteOnMap(); renderTripPanel();
     window.zoomTripOnMap(true);
-    toast('รีเซ็ตข้อมูลทริปเหนือ 69 ครบ 34 จุดเรียบร้อย');
+    toast('รีเซ็ตทริปตัวอย่าง กรุงเทพ - ระยอง (1 วัน) เรียบร้อย');
   };
 
   window.setDayStart = function(d, val) {
@@ -3428,7 +3602,11 @@ function createJsonResponse(obj) {
       if (resolved && hasValidCoords(resolved)) {
         st.lat = resolved.lat;
         st.lng = resolved.lng;
+        if (resolved.gmapName) st._gmapName = resolved.gmapName;
+        if (resolved.resolvedPid) { st._resolvedPid = resolved.resolvedPid; st._verifiedPid = true; }
+        st._exactPin = Boolean(resolved.exactPin);
         st._resolvedLink = st.pid;
+        st._resolvedV2 = st.pid;
       }
     }
 
@@ -3503,7 +3681,12 @@ function createJsonResponse(obj) {
       cost: parseFloat(document.getElementById('ts-cost').value) || 0,
       pid: savedPid,
       note: (document.getElementById('ts-note')?.value || '').trim(),
-      _resolvedLink: savedPid
+      _gmapName: (resolved && resolved.gmapName) || '',
+      _resolvedPid: (resolved && resolved.resolvedPid) || '',
+      _verifiedPid: Boolean(resolved && resolved.resolvedPid),
+      _exactPin: Boolean(resolved && resolved.exactPin),
+      _resolvedLink: savedPid,
+      _resolvedV2: savedPid
     });
     sortStopsByTripDays(t);
     draft = {};
@@ -3599,7 +3782,7 @@ function createJsonResponse(obj) {
 
   window.testVoice = function() {
     const t = getActiveTrip(), sched = calcSchedule(t);
-    const r = sched.rows.find(x => x.nextSt) || { nextSt: { name: 'วัดจันทร์ตะวันตก จ.พิษณุโลก', lat: 16.8175, lng: 100.2541 }, dep: '08:00', idx: 0 };
+    const r = sched.rows.find(x => x.nextSt) || { nextSt: { name: 'หาดแหลมเจริญ จ.ระยอง', lat: 12.6606, lng: 101.2581 }, dep: '09:15', idx: 0 };
     const prev = voiceOn; voiceOn = true;
     showVoiceDialog(r.nextSt, r.dep, '🔊 ทดสอบเสียงเตือนล่วงหน้า 5 นาที', r.idx);
     voiceOn = prev;
@@ -3836,6 +4019,7 @@ function createJsonResponse(obj) {
           updateTripCounters();
           renderRouteOnMap();
           renderTripPanel();
+          resolveAllShortLinksInBackground();
           if (!silent) toast(`📥 ดึงข้อมูลทริปล่าสุด (${trips[0].stops?.length || 0} จุด) จาก Google Sheet แล้ว!`);
         } else {
           updateGSheetTopBadge();
@@ -3869,6 +4053,8 @@ function createJsonResponse(obj) {
     setTimeout(() => window.zoomTripOnMap(true), 250);
     if (gsheetCfg.url && gsheetCfg.autoSync) {
       window.pullTripsFromGSheet(true);
+    } else {
+      resolveAllShortLinksInBackground();
     }
   }
 
