@@ -149,19 +149,63 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
 .tools-drawer.hidden { display: none !important; }
 .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
-/* Day Banner & Leg Connector */
+/* Hierarchical Day Group (Parent Day -> Nested Child Stops) */
+.day-group {
+  margin: 10px 0 12px; border-radius: 14px;
+  background: rgba(12, 20, 36, 0.75); border: 1px solid rgba(245, 158, 11, 0.35);
+  overflow: hidden; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
 .day-banner {
-  margin: 8px 0 6px; padding: 7px 10px; border-radius: 11px;
-  background: rgba(245,158,11,0.11); border: 1px solid rgba(245,158,11,0.38);
+  padding: 9px 10px;
+  background: linear-gradient(135deg, rgba(245,158,11,0.18), rgba(19,31,53,0.95));
+  border-bottom: 1px solid rgba(245,158,11,0.28);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.day-group.is-collapsed .day-banner { border-bottom: none; }
+.day-banner-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.day-collapse-btn {
+  display: flex; align-items: center; gap: 6px; text-align: left; flex: 1; min-width: 0;
+}
+.day-arrow {
+  width: 22px; height: 22px; border-radius: 6px; background: rgba(245,158,11,0.2);
+  color: #fcd34d; font-size: 11px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.day-title {
+  font-size: 13px; font-weight: 800; color: #fcd34d;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.day-count-pill {
+  font-size: 10.5px; font-weight: 700; color: #cbd5e1;
+  background: rgba(6,11,20,0.7); border: 1px solid var(--bg3);
+  padding: 1px 7px; border-radius: 999px; flex-shrink: 0;
+}
+.day-banner-controls {
   display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
 }
-.day-title { font-size: 12.5px; font-weight: 800; color: #fcd34d; }
+.day-children {
+  padding: 8px 9px 10px 12px; margin-left: 11px;
+  border-left: 2.5px solid rgba(245, 158, 11, 0.42);
+}
+.day-group.is-collapsed .day-children { display: none !important; }
+.stop-tree-item { position: relative; padding-left: 8px; }
+.stop-tree-item::before {
+  content: ''; position: absolute; left: -12px; top: 22px;
+  width: 14px; height: 2px; background: rgba(245, 158, 11, 0.42);
+}
 .time-inp {
   background: var(--bg0); border: 1px solid var(--bg3); color: #6ee7b7;
   border-radius: 7px; padding: 2px 6px; font-size: 11.5px; font-weight: 700;
 }
+.date-inp-inline {
+  background: var(--bg0); border: 1px solid rgba(245,158,11,0.45); color: #fcd34d;
+  border-radius: 7px; padding: 2px 6px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.date-inp-inline::-webkit-calendar-picker-indicator { filter: invert(0.85) sepia(1) saturate(3) hue-rotate(5deg); cursor: pointer; }
 .leg-bar {
-  margin: 5px 4px; padding: 5px 10px; border-radius: 9px;
+  margin: 5px 4px 5px 8px; padding: 5px 10px; border-radius: 9px;
   background: rgba(37,99,235,0.12); border: 1px dashed rgba(96,165,250,0.45);
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   font-size: 11px; color: #93c5fd;
@@ -386,7 +430,6 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
               <button type="button" class="btn btn-sm" onclick="openRenameTripModal()">✏️ แก้ชื่อทริป</button>
               <button type="button" class="btn btn-sm btn-em" onclick="openNewTripModal()">+ ทริปใหม่</button>
               <button type="button" class="btn btn-sm btn-red" onclick="openDeleteTripModal()">🗑️ ลบทริป</button>
-              <button type="button" class="btn btn-sm" onclick="openStopModal(-1)">+ เพิ่มจุดแวะ</button>
             </div>
             <div class="tool-grid">
               <button type="button" class="btn btn-sm" onclick="openManageDaysModal()">📅 จัดการวันเดินทาง</button>
@@ -437,18 +480,22 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="field">
         <label>วันเดินทาง</label>
-        <select id="st-day" class="inp"></select>
+        <select id="st-day" class="inp" onchange="syncStopModalDateFromDay(this.value)"></select>
       </div>
       <div class="field">
-        <label>หมวดหมู่ (โรงแรม = พักค้างคืน)</label>
-        <select id="st-type" class="inp" onchange="onStopTypeChange(this.value)">
-          <option value="travel">📸 สถานที่ท่องเที่ยว</option>
-          <option value="hotel">🏨 ที่พัก/โรงแรม (ค้างคืน)</option>
-          <option value="camp">⛺ ลานกางเต็นท์</option>
-          <option value="sleep">⛽ จุดพักรถ/แวะพัก</option>
-          <option value="home">🏠 บ้าน/จุดเริ่มต้น</option>
-        </select>
+        <label>📅 เลือกวันที่เดินทาง</label>
+        <input type="date" id="st-date-iso" class="inp">
       </div>
+    </div>
+    <div class="field">
+      <label>หมวดหมู่ (โรงแรม = พักค้างคืน)</label>
+      <select id="st-type" class="inp" onchange="onStopTypeChange(this.value)">
+        <option value="travel">📸 สถานที่ท่องเที่ยว</option>
+        <option value="hotel">🏨 ที่พัก/โรงแรม (ค้างคืน)</option>
+        <option value="camp">⛺ ลานกางเต็นท์</option>
+        <option value="sleep">⛽ จุดพักรถ/แวะพัก</option>
+        <option value="home">🏠 บ้าน/จุดเริ่มต้น</option>
+      </select>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="field">
@@ -578,42 +625,71 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
   'use strict';
 
   // ============================================================================
-  // 1. GOOGLE APPS SCRIPT TEMPLATE (Matches Code.gs 100%)
+  // 1. GOOGLE APPS SCRIPT TEMPLATE (Matches 12-Column Code.gs with Column E = วันที่)
   // ============================================================================
   const GAS_SCRIPT_TEMPLATE = [
     '/**',
-    ' * MEERANG - Google Sheets Cloud Database (Google Apps Script)',
+    ' * MEERANG - Google Sheets Cloud Database (12 Columns: Column E = วันที่)',
     ' */',
+    'var TH_MONTHS_ = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];',
     'function onOpen() {',
     '  try {',
-    '    SpreadsheetApp.getUi()',
-    '      .createMenu("⚡ MEERANG")',
+    '    SpreadsheetApp.getUi().createMenu("⚡ MEERANG")',
     '      .addItem("💾 ซิงค์การแก้ไขจากตาราง Trip_Stops_View เข้าแอป", "menuSaveViewToDb")',
     '      .addItem("📍 อัปเดตพิกัดจากลิงก์ Google Maps ทั้งหมด", "menuForceResolveAllLinks")',
     '      .addToUi();',
     '  } catch (e) {}',
     '}',
-    '',
     'function formatSheetTimestamp_(val) {',
-    '  if (val instanceof Date && !isNaN(val.getTime())) {',
-    '    return Utilities.formatDate(val, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
-    '  }',
+    '  if (val instanceof Date && !isNaN(val.getTime())) return Utilities.formatDate(val, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
     '  return String(val || "");',
     '}',
-    '',
+    'function formatDayDateForSheet_(tr, dayKey) {',
+    '  var dObj = (tr && tr.days && tr.days[dayKey]) ? tr.days[dayKey] : null;',
+    '  if (dObj && dObj.dateIso) {',
+    '    var p = String(dObj.dateIso).split("-");',
+    '    if (p.length === 3) {',
+    '      var y = parseInt(p[0], 10), m = parseInt(p[1], 10), d = parseInt(p[2], 10);',
+    '      if (!isNaN(y) && m >= 1 && m <= 12) return d + " " + TH_MONTHS_[m - 1] + " " + (y > 2400 ? y : y + 543);',
+    '    }',
+    '  }',
+    '  var rawTxt = dObj ? String(dObj.title || dObj.short || "") : "";',
+    '  var thMatch = rawTxt.match(/(\\d{1,2})\\s*(ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)\\s*(\\d{2,4})/);',
+    '  if (thMatch) {',
+    '    var yr = parseInt(thMatch[3], 10); if (yr < 100) yr += 2500; else if (yr < 2400) yr += 543;',
+    '    return parseInt(thMatch[1], 10) + " " + thMatch[2] + " " + yr;',
+    '  }',
+    '  return dObj ? String(dObj.short || "") : "";',
+    '}',
+    'function parseSheetDateCell_(val) {',
+    '  if (val === null || val === undefined || val === "") return null;',
+    '  var y, m, d;',
+    '  if (val instanceof Date && !isNaN(val.getTime())) {',
+    '    y = val.getFullYear(); if (y > 2400) y -= 543; m = val.getMonth() + 1; d = val.getDate();',
+    '  } else {',
+    '    var s = String(val).trim(); if (!s) return null;',
+    '    var isoM = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);',
+    '    var thM = s.match(/(\\d{1,2})\\s*(ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)\\s*(\\d{2,4})/);',
+    '    var slM = s.match(/^(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{2,4})$/);',
+    '    if (isoM) { y = parseInt(isoM[1],10); if (y>2400) y-=543; m = parseInt(isoM[2],10); d = parseInt(isoM[3],10); }',
+    '    else if (thM) { d = parseInt(thM[1],10); m = TH_MONTHS_.indexOf(thM[2])+1; var by = parseInt(thM[3],10); if (by<100) by+=2500; y = by>2400 ? by-543 : by; }',
+    '    else if (slM) { d = parseInt(slM[1],10); m = parseInt(slM[2],10); var sy = parseInt(slM[3],10); if (sy<100) sy+=2500; y = sy>2400 ? sy-543 : sy; }',
+    '  }',
+    '  if (!y || !m || !d || m < 1 || m > 12) return null;',
+    '  var iso = y + "-" + (m<10?"0"+m:m) + "-" + (d<10?"0"+d:d);',
+    '  return { iso: iso, fullThai: d + " " + TH_MONTHS_[m-1] + " " + (y+543), shortThai: d + " " + TH_MONTHS_[m-1] + " " + ((y+543)%100) };',
+    '}',
     'function doGet(e) {',
     '  try {',
     '    var params = (e && e.parameter) ? e.parameter : {};',
-    '    var action = String(params.action || "ping").trim();',
-    '    var userKey = String(params.userKey || "meerang69").trim();',
+    '    var action = String(params.action || "ping").trim(), userKey = String(params.userKey || "meerang69").trim();',
     '    if (action === "ping") return createJsonResponse({ ok: true, msg: "เชื่อมต่อ MEERANG Google Sheets Database สำเร็จ!" });',
     '    if (action === "resolveUrl") {',
     '      var resolved = resolveGoogleMapsLocation(String(params.url || "").trim(), String(params.name || "").trim());',
     '      return createJsonResponse({ ok: true, found: Boolean(resolved), result: resolved || null });',
     '    }',
     '    if (action === "load") {',
-    '      var ss = SpreadsheetApp.getActiveSpreadsheet();',
-    '      var dbSheet = ss.getSheetByName("Trips_DB");',
+    '      var ss = SpreadsheetApp.getActiveSpreadsheet(), dbSheet = ss.getSheetByName("Trips_DB");',
     '      if (!dbSheet) return createJsonResponse({ ok: true, found: false });',
     '      var rows = dbSheet.getDataRange().getValues();',
     '      for (var i = 1; i < rows.length; i++) {',
@@ -623,8 +699,7 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     '          try { gearData = JSON.parse(rows[i][5] || "[]"); } catch (e2) {}',
     '          if (mergeViewSheetEditsIntoTrips_(ss, userKey, tripsData)) {',
     '            updatedStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
-    '            dbSheet.getRange(i + 1, 2).setValue(updatedStr);',
-    '            dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(tripsData));',
+    '            dbSheet.getRange(i + 1, 2).setValue(updatedStr); dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(tripsData));',
     '          }',
     '          return createJsonResponse({ ok: true, found: true, updatedAt: updatedStr, activeTripId: String(rows[i][2] || ""), trips: tripsData, gearList: gearData });',
     '        }',
@@ -634,26 +709,20 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     '    return createJsonResponse({ ok: false, error: "Unknown action: " + action });',
     '  } catch (err) { return createJsonResponse({ ok: false, error: String(err) }); }',
     '}',
-    '',
     'function doPost(e) {',
     '  var lock = LockService.getScriptLock();',
     '  try {',
     '    lock.waitLock(10000);',
     '    var body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");',
-    '    var userKey = String(body.userKey || "meerang69").trim() || "meerang69";',
-    '    var activeTripId = String(body.activeTripId || "");',
-    '    var trips = Array.isArray(body.trips) ? body.trips : [];',
-    '    var gearList = Array.isArray(body.gearList) ? body.gearList : [];',
+    '    var userKey = String(body.userKey || "meerang69").trim() || "meerang69", activeTripId = String(body.activeTripId || "");',
+    '    var trips = Array.isArray(body.trips) ? body.trips : [], gearList = Array.isArray(body.gearList) ? body.gearList : [];',
     '    var nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
     '    var coordsUpdated = autoResolvePendingLinks_(trips);',
-    '    var ss = SpreadsheetApp.getActiveSpreadsheet();',
-    '    var dbSheet = ss.getSheetByName("Trips_DB");',
+    '    var ss = SpreadsheetApp.getActiveSpreadsheet(), dbSheet = ss.getSheetByName("Trips_DB");',
     '    if (!dbSheet) {',
     '      dbSheet = ss.insertSheet("Trips_DB");',
     '      var dbHeaders = ["User_Key", "Updated_At", "Active_Trip_ID", "Total_Trips", "Trips_JSON", "Gear_JSON"];',
-    '      dbSheet.appendRow(dbHeaders);',
-    '      dbSheet.getRange(1, 1, 1, dbHeaders.length).setFontWeight("bold").setBackground("#10b981").setFontColor("#ffffff");',
-    '      dbSheet.setFrozenRows(1);',
+    '      dbSheet.appendRow(dbHeaders); dbSheet.getRange(1, 1, 1, dbHeaders.length).setFontWeight("bold").setBackground("#10b981").setFontColor("#ffffff"); dbSheet.setFrozenRows(1);',
     '    }',
     '    var rows = dbSheet.getDataRange().getValues(), targetRow = -1;',
     '    for (var i = 1; i < rows.length; i++) { if (String(rows[i][0]).trim() === userKey) { targetRow = i + 1; break; } }',
@@ -663,6 +732,40 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     '    return createJsonResponse({ ok: true, savedAt: nowStr, userKey: userKey, tripCount: trips.length, coordsUpdated: coordsUpdated, trips: coordsUpdated ? trips : undefined });',
     '  } catch (err) { return createJsonResponse({ ok: false, error: String(err) }); }',
     '  finally { try { lock.releaseLock(); } catch (re) {} }',
+    '}',
+    'function updateReadableStopsSheet(ss, userKey, trips, nowStr) {',
+    '  var viewSheet = ss.getSheetByName("Trip_Stops_View") || ss.insertSheet("Trip_Stops_View");',
+    '  var headers = ["User_Key", "ชื่อทริป", "ลำดับ", "วัน", "วันที่", "ชื่อสถานที่", "หมวดหมู่", "เวลาเที่ยว (นาที)", "ค่าที่พัก (บาท)", "หมายเหตุ", "ลิงก์ Google Maps", "อัปเดตล่าสุด"];',
+    '  var keptRows = [];',
+    '  if (viewSheet.getLastRow() > 1) {',
+    '    var existing = viewSheet.getDataRange().getValues(), exHead = existing[0] || [];',
+    '    var idxName = exHead.indexOf("ชื่อสถานที่") >= 0 ? exHead.indexOf("ชื่อสถานที่") : 4;',
+    '    var idxDate = exHead.indexOf("วันที่"); if (idxDate < 0 && idxName === 5) idxDate = 4;',
+    '    var idxType = exHead.indexOf("หมวดหมู่") >= 0 ? exHead.indexOf("หมวดหมู่") : idxName + 1;',
+    '    var idxStay = exHead.indexOf("เวลาเที่ยว (นาที)") >= 0 ? exHead.indexOf("เวลาเที่ยว (นาที)") : idxName + 2;',
+    '    var idxCost = exHead.indexOf("ค่าที่พัก (บาท)") >= 0 ? exHead.indexOf("ค่าที่พัก (บาท)") : idxName + 3;',
+    '    var idxNote = exHead.indexOf("หมายเหตุ") >= 0 ? exHead.indexOf("หมายเหตุ") : idxName + 4;',
+    '    var idxLink = exHead.indexOf("ลิงก์ Google Maps") >= 0 ? exHead.indexOf("ลิงก์ Google Maps") : idxNote + 1;',
+    '    var idxUpd  = exHead.indexOf("อัปเดตล่าสุด") >= 0 ? exHead.indexOf("อัปเดตล่าสุด") : idxLink + 1;',
+    '    for (var r = 1; r < existing.length; r++) {',
+    '      if (String(existing[r][0]).trim() !== userKey) {',
+    '        var dv = idxDate >= 0 ? existing[r][idxDate] : ""; if (dv instanceof Date) { var pk = parseSheetDateCell_(dv); dv = pk ? pk.fullThai : ""; }',
+    '        keptRows.push([existing[r][0]||"", existing[r][1]||"", existing[r][2]||"", existing[r][3]||"", dv||"", existing[r][idxName]||"", existing[r][idxType]||"", existing[r][idxStay]||0, existing[r][idxCost]||0, existing[r][idxNote]||"", existing[r][idxLink]||"", formatSheetTimestamp_(existing[r][idxUpd])]);',
+    '      }',
+    '    }',
+    '  }',
+    '  var newRows = [];',
+    '  for (var t = 0; t < trips.length; t++) {',
+    '    var tr = trips[t] || {}, stops = Array.isArray(tr.stops) ? tr.stops : [];',
+    '    for (var s = 0; s < stops.length; s++) {',
+    '      var st = stops[s] || {};',
+    '      newRows.push([userKey, tr.title||"", s+1, st.day||"", formatDayDateForSheet_(tr, st.day), st.name||"", st.type||"", Number(st.stay)||0, Number(st.cost)||0, st.note||"", buildCleanGoogleMapsUrl_(st), nowStr]);',
+    '    }',
+    '  }',
+    '  var finalTable = [headers].concat(keptRows, newRows);',
+    '  viewSheet.clearContents(); viewSheet.getRange(1, 1, finalTable.length, headers.length).setValues(finalTable);',
+    '  viewSheet.getRange(1, 5, finalTable.length, 1).setNumberFormat("@");',
+    '  viewSheet.getRange(1, 1, 1, headers.length).setFontWeight("bold").setBackground("#f59e0b").setFontColor("#000000"); viewSheet.setFrozenRows(1);',
     '}'
   ].join('\n');
 
@@ -749,6 +852,7 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
   let map = null, tileLayer = null, refTileLayer = null, routeLayer = null, searchLayer = null;
   let mapStyleIdx = 0, showRoute = true, currentTab = 'trip', sheetState = 'mid', mapExpanded = false;
   let showTripTools = false, pickingStopLocation = false, tempPickedCoords = null;
+  let collapsedDays = {};
 
   let trips = [createSampleBangkokRayongTrip()];
   let activeTripId = trips[0].id;
@@ -829,6 +933,13 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
       if (!Array.isArray(tr.dayOrder) || tr.dayOrder.length === 0) {
         tr.dayOrder = Object.keys(tr.days);
       }
+      tr.dayOrder.forEach(dk => {
+        const d = tr.days[dk];
+        if (d && !d.dateIso) {
+          const inferred = inferIsoFromThaiText(d.title || d.short || '');
+          if (inferred) d.dateIso = inferred;
+        }
+      });
       if (!Array.isArray(tr.stops)) tr.stops = [];
       tr.stops.forEach((st, idx) => {
         if (!st.day || !tr.days[st.day]) {
@@ -1246,9 +1357,7 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
       const lbl = d.short || dk;
       chipsHtml += `<button type="button" class="dchip ${activeDayFilter===dk?'active':''}" onclick="setDayFilter('${escHtml(dk)}')">${escHtml(lbl)} (${cnt})</button>`;
     });
-    if (showTripTools) {
-      chipsHtml += `<button type="button" class="dchip" style="border-color:#10b981;color:#6ee7b7;" onclick="quickAddDay()">+ เพิ่มวัน</button>`;
-    }
+    chipsHtml += `<button type="button" class="dchip" style="border-color:#10b981;color:#6ee7b7;" onclick="quickAddDay()">+ เพิ่มวัน</button>`;
     chipsEl.innerHTML = chipsHtml;
 
     const { metaByIdx } = computeTripSchedule(trip);
@@ -1264,27 +1373,44 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
 
     const daysToShow = activeDayFilter === 'ALL' ? dayOrder : [activeDayFilter];
 
-    daysToShow.forEach(dk => {
+    daysToShow.forEach((dk, dayIdx) => {
       const dInfo = trip.days[dk] || { title: dk, start: '08:00' };
       const dayStops = [];
       trip.stops.forEach((st, idx) => { if (st.day === dk) dayStops.push({ st, idx }); });
+      const isCollapsed = Boolean(collapsedDays[trip.id + '_' + dk]);
+      const dayIsoVal = dInfo.dateIso || inferIsoFromThaiText(dInfo.title || dInfo.short || '') || '';
 
-      html += `<div class="day-banner">
-        <div class="day-title">✅ ${escHtml(dInfo.title || dk)}</div>
-        <div style="display:flex;align-items:center;gap:5px;">
-          ${showTripTools ? `<button type="button" class="btn btn-sm" onclick="openManageDaysModal()">✏️ วัน</button>` : ''}
-          <span style="font-size:11px;color:var(--muted);">ล้อหมุน:</span>
-          <input type="time" class="time-inp" value="${escHtml(dInfo.start || '08:00')}" onchange="updateDayStartTime('${escHtml(dk)}', this.value)">
+      html += `<div class="day-group ${isCollapsed ? 'is-collapsed' : ''}">
+        <div class="day-banner">
+          <div class="day-banner-top">
+            <button type="button" class="day-collapse-btn" onclick="toggleDayCollapse('${escHtml(dk)}')" title="ยุบ/กางรายการจุดแวะของวันนี้">
+              <span class="day-arrow">${isCollapsed ? '▶' : '▼'}</span>
+              <span class="day-title">📅 ${escHtml(dInfo.title || dk)}</span>
+              <span class="day-count-pill">${dayStops.length} จุด</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-em" onclick="openStopModal(-1, '${escHtml(dk)}')">+ เพิ่มจุดแวะ</button>
+          </div>
+          <div class="day-banner-controls">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <input type="date" class="date-inp-inline" value="${escHtml(dayIsoVal)}" title="เลือกวันที่เดินทาง" onchange="updateDayDateDirect('${escHtml(dk)}', this.value)">
+              <button type="button" class="btn btn-sm" onclick="openEditSingleDayModal('${escHtml(dk)}')">✏️ ชื่อวัน</button>
+              ${dayOrder.length > 1 ? `<button type="button" class="btn btn-sm btn-red" onclick="removeTravelDayInline('${escHtml(dk)}')" title="ลบวันนี้">🗑️</button>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span style="font-size:11px;color:var(--muted);">ล้อหมุน:</span>
+              <input type="time" class="time-inp" value="${escHtml(dInfo.start || '08:00')}" onchange="updateDayStartTime('${escHtml(dk)}', this.value)">
+            </div>
+          </div>
         </div>
-      </div>`;
+        <div class="day-children">`;
 
       if (dayStops.length === 0) {
-        html += `<div style="padding:12px;border:1px dashed var(--bg3);border-radius:11px;text-align:center;font-size:11.5px;color:var(--muted);margin-bottom:8px;">
-          ยังไม่มีจุดแวะในวันนี้ • <button type="button" style="color:#34d399;font-weight:700;" onclick="openStopModal(-1,'${escHtml(dk)}')">+ เพิ่มจุดแวะ</button>
+        html += `<div style="padding:12px;border:1px dashed var(--bg3);border-radius:11px;text-align:center;font-size:11.5px;color:var(--muted);">
+          ยังไม่มีจุดแวะภายใต้วันนี้ • <button type="button" style="color:#34d399;font-weight:800;" onclick="openStopModal(-1,'${escHtml(dk)}')">+ เพิ่มจุดแวะ</button>
         </div>`;
       }
 
-      dayStops.forEach(({ st, idx }) => {
+      dayStops.forEach(({ st, idx }, posInDay) => {
         const m = metaByIdx[idx] || { seq: idx + 1, arriveHm: '08:00', departHm: '08:00', stayMins: 0 };
         const cat = CAT_META[st.type] || CAT_META.travel;
 
@@ -1314,59 +1440,64 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
 
         const alertMinus5 = minsToHm(parseHmToMins(m.departHm) - 5);
 
-        html += `<div class="stop-card">
-          <div class="stop-top">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              <span class="badge-num" style="background:${cat.color};color:#fff;">#${m.seq}</span>
-              <span class="badge-cat">${cat.label}</span>
-              <select class="badge-cat" style="cursor:pointer;" onchange="moveStopToDay(${idx}, this.value)">${dayOptions}</select>
-              ${st.cost > 0 ? `<span class="badge-cost">💰 ${Number(st.cost).toLocaleString('th-TH')} ฿</span>` : ''}
-            </div>
-            <div style="display:flex;align-items:center;gap:4px;">
-              <button type="button" class="btn btn-sm" onclick="openStopModal(${idx})">✏️ แก้ไข</button>
-              <button type="button" class="btn btn-sm" onclick="moveStopOrder(${idx}, -1)">▲</button>
-              <button type="button" class="btn btn-sm" onclick="moveStopOrder(${idx}, 1)">▼</button>
-              <button type="button" class="btn btn-sm btn-red" onclick="deleteStop(${idx})">✕</button>
-            </div>
-          </div>
-
-          <div class="stop-name" onclick="focusTripStop(${idx})">${escHtml(st.name)}</div>
-          ${st.note ? `<div class="stop-note">${escHtml(st.note)}</div>` : ''}
-
-          <div class="time-grid">
-            <div class="tbox arr">
-              <div class="tlbl">${arrTitle}</div>
-              <div class="tval">${m.arriveHm} น.</div>
-            </div>
-            <div class="tbox stay">
-              <div class="tlbl">${stayTitle}</div>
-              <div style="display:flex;align-items:center;gap:5px;margin-top:2px;">
-                <input type="number" class="stay-inp" min="0" step="5" value="${m.stayMins}" onchange="updateStopStay(${idx}, this.value)">
-                <span style="font-size:10.5px;color:var(--muted);">นาที</span>
+        html += `<div class="stop-tree-item">
+          <div class="stop-card">
+            <div class="stop-top">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="badge-num" style="background:${cat.color};color:#fff;">#${m.seq}</span>
+                <span style="font-size:10.5px;color:#fcd34d;font-weight:700;">จุดที่ ${posInDay + 1}</span>
+                <span class="badge-cat">${cat.label}</span>
+                <select class="badge-cat" style="cursor:pointer;" onchange="moveStopToDay(${idx}, this.value)" title="ย้ายไปอยู่วันอื่น">${dayOptions}</select>
+                ${st.cost > 0 ? `<span class="badge-cost">💰 ${Number(st.cost).toLocaleString('th-TH')} ฿</span>` : ''}
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" class="btn btn-sm" onclick="openStopModal(${idx})">✏️ แก้ไข</button>
+                <button type="button" class="btn btn-sm" onclick="moveStopOrder(${idx}, -1)" ${posInDay === 0 ? 'disabled style="opacity:0.35;"' : ''}>▲</button>
+                <button type="button" class="btn btn-sm" onclick="moveStopOrder(${idx}, 1)" ${posInDay === dayStops.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>▼</button>
+                <button type="button" class="btn btn-sm btn-red" onclick="deleteStop(${idx})">✕</button>
               </div>
             </div>
-            <div class="tbox dep">
-              <div class="tlbl">${depTitle}</div>
-              <div class="tval" style="color:#6ee7b7;">${m.departHm} น.</div>
-            </div>
-          </div>
 
-          <div class="preset-row">
-            <div class="presets">
-              ${presets.map(p => `<button type="button" class="pchip ${m.stayMins===p.v?'active':''}" onclick="updateStopStay(${idx}, ${p.v})">${p.l}</button>`).join('')}
-            </div>
-            <a href="${escHtml(navUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-em" style="text-decoration:none;">🚀 นำทาง</a>
-          </div>
+            <div class="stop-name" onclick="focusTripStop(${idx})">${escHtml(st.name)}</div>
+            ${st.note ? `<div class="stop-note">${escHtml(st.note)}</div>` : ''}
 
-          ${m.nextStopName ? `<div class="alert-bar">
-            <div style="color:#a7f3d0;">
-              🔔 เตือน <b>${alertMinus5} น.</b> (ก่อนออก 5 นาที)<br>
-              <span style="color:var(--muted);">➔ ต่อไป: ${escHtml(m.nextStopName)}</span>
+            <div class="time-grid">
+              <div class="tbox arr">
+                <div class="tlbl">${arrTitle}</div>
+                <div class="tval">${m.arriveHm} น.</div>
+              </div>
+              <div class="tbox stay">
+                <div class="tlbl">${stayTitle}</div>
+                <div style="display:flex;align-items:center;gap:5px;margin-top:2px;">
+                  <input type="number" class="stay-inp" min="0" step="5" value="${m.stayMins}" onchange="updateStopStay(${idx}, this.value)">
+                  <span style="font-size:10.5px;color:var(--muted);">นาที</span>
+                </div>
+              </div>
+              <div class="tbox dep">
+                <div class="tlbl">${depTitle}</div>
+                <div class="tval" style="color:#6ee7b7;">${m.departHm} น.</div>
+              </div>
             </div>
-            <button type="button" class="btn btn-sm" style="border-color:#10b981;color:#6ee7b7;" onclick="startStopCheckin(${idx})">▶️ เช็กอิน</button>
-          </div>` : ''}
+
+            <div class="preset-row">
+              <div class="presets">
+                ${presets.map(p => `<button type="button" class="pchip ${m.stayMins===p.v?'active':''}" onclick="updateStopStay(${idx}, ${p.v})">${p.l}</button>`).join('')}
+              </div>
+              <a href="${escHtml(navUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-em" style="text-decoration:none;">🚀 นำทาง</a>
+            </div>
+
+            ${m.nextStopName ? `<div class="alert-bar">
+              <div style="color:#a7f3d0;">
+                🔔 เตือน <b>${alertMinus5} น.</b> (ก่อนออก 5 นาที)<br>
+                <span style="color:var(--muted);">➔ ต่อไป: ${escHtml(m.nextStopName)}</span>
+              </div>
+              <button type="button" class="btn btn-sm" style="border-color:#10b981;color:#6ee7b7;" onclick="startStopCheckin(${idx})">▶️ เช็กอิน</button>
+            </div>` : ''}
+          </div>
         </div>`;
       });
+
+      html += `</div></div>`;
     });
 
     document.getElementById('trip-body').innerHTML = html;
@@ -1483,6 +1614,21 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     renderTripPanel(true);
   };
 
+  window.updateDayDateDirect = function(dk, iso) {
+    const trip = getActiveTrip();
+    const d = trip?.days?.[dk];
+    if (!d || !iso) return;
+    d.dateIso = iso;
+    const thFull = isoToThaiFull(iso);
+    d.short = isoToThaiShort(iso);
+    const parts = String(d.title || '').split('—');
+    const cleanRouteSuffix = parts.length > 1 ? parts.slice(1).join('—').trim() : '';
+    d.title = cleanRouteSuffix ? `${thFull} — ${cleanRouteSuffix}` : thFull;
+    saveData(true);
+    renderTripPanel();
+    showToast(`📅 ตั้งวันที่เป็น ${thFull} แล้ว`);
+  };
+
   window.updateStopStay = function(idx, mins) {
     const trip = getActiveTrip();
     if (!trip || !trip.stops[idx]) return;
@@ -1491,14 +1637,95 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     renderTripPanel(true);
   };
 
-  window.moveStopOrder = function(idx, dir) {
+  window.toggleDayCollapse = function(dk) {
     const trip = getActiveTrip();
     if (!trip) return;
-    const target = idx + dir;
-    if (target < 0 || target >= trip.stops.length) return;
+    const key = trip.id + '_' + dk;
+    collapsedDays[key] = !collapsedDays[key];
+    renderTripPanel(true);
+  };
+
+  window.openEditSingleDayModal = function(dk) {
+    const trip = getActiveTrip();
+    const d = trip?.days?.[dk];
+    if (!d) return;
+    document.getElementById('trip-meta-title').textContent = '✏️ แก้ไขวันเดินทาง';
+    document.getElementById('trip-meta-body').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field">
+          <label>เลือกวันที่จากปฏิทิน</label>
+          <input type="date" id="ed-day-iso" class="inp" value="${escHtml(d.dateIso || '')}" onchange="previewSingleDayIso(this.value)">
+        </div>
+        <div class="field">
+          <label>เวลาล้อหมุน</label>
+          <input type="time" id="ed-day-start" class="inp" value="${escHtml(d.start || '08:00')}">
+        </div>
+      </div>
+      <div class="field">
+        <label>ชื่อ / เส้นทางของวันเดินทาง</label>
+        <input type="text" id="ed-day-title" class="inp" value="${escHtml(d.title || dk)}" placeholder="เช่น 12 ธ.ค. 69 — กรุงเทพ → ระยอง">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button type="button" class="btn" onclick="closeModal('modal-trip-meta')">ยกเลิก</button>
+        <button type="button" class="btn btn-em" onclick="saveSingleDayModal('${escHtml(dk)}')">💾 บันทึกวันเดินทาง</button>
+      </div>
+    `;
+    document.getElementById('modal-trip-meta').classList.remove('hidden');
+  };
+
+  window.previewSingleDayIso = function(iso) {
+    const th = isoToThaiShort(iso);
+    const titleInp = document.getElementById('ed-day-title');
+    if (th && titleInp) {
+      const parts = String(titleInp.value || '').split('—');
+      titleInp.value = parts.length > 1 ? `${th} — ${parts.slice(1).join('—').trim()}` : th;
+    }
+  };
+
+  window.saveSingleDayModal = function(dk) {
+    const trip = getActiveTrip();
+    const d = trip?.days?.[dk];
+    if (!d) return;
+    const iso = document.getElementById('ed-day-iso').value;
+    const start = document.getElementById('ed-day-start').value || '08:00';
+    const title = document.getElementById('ed-day-title').value.trim() || dk;
+    d.dateIso = iso;
+    d.start = start;
+    d.title = title;
+    d.short = iso ? isoToThaiShort(iso) : title.slice(0, 14);
+    closeModal('modal-trip-meta');
+    saveData(true);
+    renderTripPanel();
+    showToast('บันทึกข้อมูลวันเดินทางแล้ว');
+  };
+
+  window.removeTravelDayInline = function(dk) {
+    const trip = getActiveTrip();
+    if (!trip || trip.dayOrder.length <= 1) { showToast('ต้องมีอย่างน้อย 1 วันเดินทาง'); return; }
+    const fallbackDay = trip.dayOrder.find(x => x !== dk);
+    trip.stops.forEach(s => { if (s.day === dk) s.day = fallbackDay; });
+    trip.dayOrder = trip.dayOrder.filter(x => x !== dk);
+    delete trip.days[dk];
+    if (activeDayFilter === dk) activeDayFilter = 'ALL';
+    saveData(true);
+    renderTripPanel();
+    renderRouteOnMap();
+    showToast('ลบวันเดินทางและย้ายจุดแวะไปวันอื่นแล้ว');
+  };
+
+  window.moveStopOrder = function(idx, dir) {
+    const trip = getActiveTrip();
+    if (!trip || !trip.stops[idx]) return;
+    const curDay = trip.stops[idx].day;
+    const sameDayIndices = [];
+    trip.stops.forEach((s, i) => { if (s.day === curDay) sameDayIndices.push(i); });
+    const pos = sameDayIndices.indexOf(idx);
+    const targetPos = pos + dir;
+    if (pos < 0 || targetPos < 0 || targetPos >= sameDayIndices.length) return;
+    const targetIdx = sameDayIndices[targetPos];
     const tmp = trip.stops[idx];
-    trip.stops[idx] = trip.stops[target];
-    trip.stops[target] = tmp;
+    trip.stops[idx] = trip.stops[targetIdx];
+    trip.stops[targetIdx] = tmp;
     saveData(true);
     renderTripPanel(true);
     renderRouteOnMap();
@@ -1554,15 +1781,18 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
       document.getElementById('stop-modal-title').textContent = '✏️ แก้ไขจุดแวะ';
       document.getElementById('st-name').value = st.name || '';
       daySel.value = st.day;
+      window.syncStopModalDateFromDay(st.day);
       document.getElementById('st-type').value = st.type || 'travel';
       document.getElementById('st-stay').value = Number(st.stay) || 0;
       document.getElementById('st-cost').value = Number(st.cost) || 0;
       document.getElementById('st-link').value = buildMobileSafePinUrl(st);
       document.getElementById('st-note').value = st.note || '';
     } else {
+      const chosenDay = defaultDay || (activeDayFilter !== 'ALL' ? activeDayFilter : trip.dayOrder[0]);
       document.getElementById('stop-modal-title').textContent = '+ เพิ่มจุดแวะใหม่';
       document.getElementById('st-name').value = '';
-      daySel.value = defaultDay || (activeDayFilter !== 'ALL' ? activeDayFilter : trip.dayOrder[0]);
+      daySel.value = chosenDay;
+      window.syncStopModalDateFromDay(chosenDay);
       document.getElementById('st-type').value = 'travel';
       document.getElementById('st-stay').value = 60;
       document.getElementById('st-cost').value = 0;
@@ -1570,6 +1800,14 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
       document.getElementById('st-note').value = '';
     }
     document.getElementById('modal-stop').classList.remove('hidden');
+  };
+
+  window.syncStopModalDateFromDay = function(dk) {
+    const trip = getActiveTrip();
+    const d = trip?.days?.[dk];
+    const dateInp = document.getElementById('st-date-iso');
+    if (!dateInp) return;
+    dateInp.value = (d && (d.dateIso || inferIsoFromThaiText(d.title || d.short || ''))) || '';
   };
 
   window.onStopTypeChange = function(val) {
@@ -1591,6 +1829,14 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     if (!name) { showToast('กรุณาระบุชื่อสถานที่'); return; }
 
     const day = document.getElementById('st-day').value;
+    const pickedIso = document.getElementById('st-date-iso')?.value || '';
+    if (pickedIso && trip.days[day] && trip.days[day].dateIso !== pickedIso) {
+      trip.days[day].dateIso = pickedIso;
+      trip.days[day].short = isoToThaiShort(pickedIso);
+      const thFull = isoToThaiFull(pickedIso);
+      const parts = String(trip.days[day].title || '').split('—');
+      trip.days[day].title = parts.length > 1 ? `${thFull} — ${parts.slice(1).join('—').trim()}` : thFull;
+    }
     const type = document.getElementById('st-type').value;
     const stay = type === 'hotel' ? (parseInt(document.getElementById('st-stay').value, 10) || 0) : Math.max(0, parseInt(document.getElementById('st-stay').value, 10) || 0);
     const cost = Math.max(0, parseFloat(document.getElementById('st-cost').value) || 0);
@@ -1702,6 +1948,28 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
     return `${d} ${m} ${y}`;
   }
 
+  function isoToThaiFull(iso) {
+    if (!iso) return '';
+    const p = iso.split('-');
+    if (p.length !== 3) return iso;
+    const y = parseInt(p[0], 10) + 543;
+    const m = TH_MONTHS_SHORT[parseInt(p[1], 10) - 1] || '';
+    const d = parseInt(p[2], 10);
+    return `${d} ${m} ${y}`;
+  }
+
+  function inferIsoFromThaiText(txt) {
+    const m = String(txt || '').match(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(\d{2,4})/);
+    if (!m) return '';
+    const day = parseInt(m[1], 10);
+    const mon = TH_MONTHS_SHORT.indexOf(m[2]) + 1;
+    let by = parseInt(m[3], 10);
+    if (by < 100) by += 2500;
+    const gy = by > 2400 ? by - 543 : by;
+    if (!mon || day < 1 || day > 31) return '';
+    return `${gy}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
   window.openNewTripModal = function() {
     const today = new Date().toISOString().slice(0, 10);
     document.getElementById('trip-meta-title').textContent = '+ สร้างทริปใหม่';
@@ -1791,14 +2059,60 @@ textarea.inp { height: 64px; padding: 8px 11px; resize: vertical; }
 
   window.quickAddDay = function() {
     const trip = getActiveTrip();
+    let nextIso = new Date().toISOString().slice(0, 10);
+    const lastDk = trip.dayOrder[trip.dayOrder.length - 1];
+    const lastDay = lastDk ? trip.days[lastDk] : null;
+    const baseIso = lastDay ? (lastDay.dateIso || inferIsoFromThaiText(lastDay.title || lastDay.short || '')) : '';
+    if (baseIso) {
+      const dt = new Date(baseIso + 'T00:00:00');
+      if (!isNaN(dt.getTime())) {
+        nextIso = new Date(dt.getTime() + 86400000).toISOString().slice(0, 10);
+      }
+    }
+    document.getElementById('trip-meta-title').textContent = '📅 เพิ่มวันเดินทางใหม่';
+    document.getElementById('trip-meta-body').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field">
+          <label>เลือกวันที่เดินทาง *</label>
+          <input type="date" id="add-day-iso" class="inp" value="${escHtml(nextIso)}">
+        </div>
+        <div class="field">
+          <label>เวลาล้อหมุน</label>
+          <input type="time" id="add-day-start" class="inp" value="08:00">
+        </div>
+      </div>
+      <div class="field">
+        <label>รายละเอียดเส้นทางของวันนี้ (ไม่บังคับ)</label>
+        <input type="text" id="add-day-route" class="inp" placeholder="เช่น ระยอง → จันทบุรี">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button type="button" class="btn" onclick="closeModal('modal-trip-meta')">ยกเลิก</button>
+        <button type="button" class="btn btn-em" onclick="confirmQuickAddDay()">+ เพิ่มวันเดินทาง</button>
+      </div>`;
+    document.getElementById('modal-trip-meta').classList.remove('hidden');
+  };
+
+  window.confirmQuickAddDay = function() {
+    const trip = getActiveTrip();
+    const iso = document.getElementById('add-day-iso')?.value || '';
+    const start = document.getElementById('add-day-start')?.value || '08:00';
+    const routeTxt = document.getElementById('add-day-route')?.value.trim() || '';
     let n = trip.dayOrder.length + 1;
     while (trip.days['D' + n]) n++;
     const dk = 'D' + n;
+    const thFull = iso ? isoToThaiFull(iso) : `วันที่ ${trip.dayOrder.length + 1}`;
+    const thShort = iso ? isoToThaiShort(iso) : `วันที่ ${trip.dayOrder.length + 1}`;
     trip.dayOrder.push(dk);
-    trip.days[dk] = { short: `วันที่ ${trip.dayOrder.length}`, title: `วันที่ ${trip.dayOrder.length}`, start: '08:00' };
+    trip.days[dk] = {
+      short: thShort,
+      dateIso: iso,
+      title: routeTxt ? `${thFull} — ${routeTxt}` : thFull,
+      start
+    };
+    closeModal('modal-trip-meta');
     saveData(true);
     renderTripPanel();
-    showToast('เพิ่มวันเดินทางใหม่แล้ว');
+    showToast(`เพิ่มวันเดินทาง ${thFull} แล้ว`);
   };
 
   window.openManageDaysModal = function() {
