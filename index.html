@@ -514,6 +514,37 @@
       gap: 6px;
     }
 
+    .day-time-summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .day-stats-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(59, 130, 246, 0.38);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .day-stats-km {
+      color: #60a5fa;
+    }
+
+    .day-stats-time {
+      color: #6ee7b7;
+    }
+
     /* Thai Date Picker Overlay (Displays D1-25 ธ.ค. 2569 instead of 12/25/2026) */
     .thai-date-wrap {
       position: relative;
@@ -1647,6 +1678,7 @@
 
     function computeTripSchedule(trip) {
       const metaByIdx = {};
+      const dayStats = {};
       const dayOrder = trip.dayOrder || Object.keys(trip.days);
 
       dayOrder.forEach(dk => {
@@ -1654,6 +1686,9 @@
         let curMins = hmToMins(dInfo.start || '08:00');
         let prevStop = null;
         let seqInDay = 0;
+        let totalKm = 0;
+        let driveMins = 0;
+        let stayMinsTotal = 0;
 
         trip.stops.forEach((st, idx) => {
           if (st.day !== dk) return;
@@ -1662,9 +1697,12 @@
           if (prevStop) {
             legFromPrev = estimateLeg(prevStop, st);
             curMins += legFromPrev.mins;
+            totalKm += legFromPrev.km;
+            driveMins += legFromPrev.mins;
           }
           const arriveMins = curMins;
           const stayMins = Number(st.stay) || 0;
+          stayMinsTotal += stayMins;
           const departMins = arriveMins + stayMins;
           const overnight = (st.type === 'hotel' || st.type === 'camp') && stayMins === 0;
 
@@ -1685,9 +1723,17 @@
           curMins = departMins;
           prevStop = st;
         });
+
+        dayStats[dk] = {
+          totalKm: Number(totalKm.toFixed(1)),
+          driveMins,
+          stayMins: stayMinsTotal,
+          totalMins: driveMins + stayMinsTotal,
+          endHm: minsToHm(curMins)
+        };
       });
 
-      return { metaByIdx };
+      return { metaByIdx, dayStats };
     }
 
     // ============================================================================
@@ -1969,7 +2015,7 @@
       chipsHtml += `<button type="button" class="dchip" style="border-color:#10b981;color:#6ee7b7;" onclick="quickAddDay()">+ เพิ่มวัน</button>`;
       chipsEl.innerHTML = chipsHtml;
 
-      const { metaByIdx } = computeTripSchedule(trip);
+      const { metaByIdx, dayStats } = computeTripSchedule(trip);
       const totalCost = trip.stops.reduce((sum, x) => sum + (Number(x.cost) || 0), 0);
       let html = '';
 
@@ -1993,6 +2039,8 @@
         const dayIsoVal = dInfo.dateIso || inferIsoFromThaiText(dInfo.dateText || dInfo.title || dInfo.short || '') || '';
         const codeLabel = formatDayCodeLabel(dk, dInfo);
         const fullDayHeading = formatDayFullTitle(dk, dInfo);
+        const dStat = dayStats[dk] || { totalKm: 0, driveMins: 0, stayMins: 0, totalMins: 0, endHm: dInfo.start || '08:00' };
+        const statTooltip = `ขับรถ ${formatDurationThai(dStat.driveMins)} + เที่ยว ${formatDurationThai(dStat.stayMins)} • จบวัน ${dStat.endHm} น.`;
 
         html += `<div class="day-group ${isCollapsed ? 'is-collapsed' : ''}">
           <div class="day-banner">
@@ -2005,7 +2053,7 @@
               <button type="button" class="btn btn-sm btn-em" onclick="openStopModal(-1, '${escHtml(dk)}')">+ เพิ่มจุดแวะ</button>
             </div>
             <div class="day-banner-controls">
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;width:100%;">
                 <div class="thai-date-wrap" title="แตะเพื่อเลือกวันที่จากปฏิทิน">
                   <span>${escHtml(codeLabel)}</span>
                   <span>📅</span>
@@ -2014,9 +2062,16 @@
                 <button type="button" class="btn btn-sm" onclick="openEditSingleDayModal('${escHtml(dk)}')">✏️ ชื่อวัน</button>
                 ${dayOrder.length > 1 ? `<button type="button" class="btn btn-sm btn-red" onclick="removeTravelDayInline('${escHtml(dk)}')" title="ลบวันนี้">🗑️</button>` : ''}
               </div>
-              <div style="display:flex;align-items:center;gap:5px;">
-                <span style="font-size:11px;color:var(--muted);">ล้อหมุน:</span>
-                <input type="time" class="time-inp" value="${escHtml(dInfo.start || '08:00')}" onchange="updateDayStartTime('${escHtml(dk)}', this.value)">
+              <div class="day-time-summary-row">
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <span style="font-size:11px;color:var(--muted);">ล้อหมุน:</span>
+                  <input type="time" class="time-inp" value="${escHtml(dInfo.start || '08:00')}" onchange="updateDayStartTime('${escHtml(dk)}', this.value)">
+                </div>
+                ${dayStops.length > 0 ? `<div class="day-stats-pill" title="${escHtml(statTooltip)}">
+                  <span class="day-stats-km">🚗 ${dStat.totalKm.toLocaleString('th-TH', { maximumFractionDigits: 1 })} กม.</span>
+                  <span style="opacity:0.4;">|</span>
+                  <span class="day-stats-time">⏱️ รวม ${formatDurationThai(dStat.totalMins)}</span>
+                </div>` : ''}
               </div>
             </div>
           </div>
