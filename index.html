@@ -1209,8 +1209,15 @@
       </div>
 
       <div style="border-top:1px solid var(--bg3);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
-        <div style="font-size:12px;font-weight:800;color:#fcd34d;">🛠️ วิธีอัปเดต Google Apps Script (ชุดที่ 2: Code.gs) ให้พิกัดตรง 100%</div>
-        <pre id="gas-code-preview" class="code-pre"></pre>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:800;color:#fcd34d;">🛠️ โค้ด Google Apps Script ล่าสุด (v4_exact_pin • ดึงลิงก์คอลัมน์ K โดยตรง)</span>
+          <button type="button" class="btn btn-sm btn-em" onclick="copyGasCode()">📋 คัดลอกโค้ดล่าสุด (v4)</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.45;">
+          1. กดปุ่ม <b>คัดลอกโค้ดล่าสุด (v4)</b> ➔ เปิด Google Sheets ➔ ส่วนขยาย (Extensions) ➔ Apps Script ➔ วางทับโค้ดเดิมทั้งหมดแล้วกดบันทึก (Ctrl+S)<br>
+          2. กด <b>ทำให้ใช้งานได้ (Deploy)</b> ➔ <b>จัดการการทำให้ใช้งานได้</b> ➔ แก้ไข (✏️) ➔ เลือกรุ่นเป็น <b>รุ่นใหม่ (New version)</b> ➔ กด Deploy
+        </div>
+        <pre id="gas-code-preview" class="code-pre" style="white-space:pre;max-height:190px;"></pre>
       </div>
     </div>
   </div>
@@ -1223,12 +1230,528 @@
   (function() {
     'use strict';
 
-    const GAS_SETUP_GUIDE = [
-      '1. เปิดแท็บไฟล์ "ชุดที่ 2 - Google Apps Script (Code.gs)" แล้วคัดลอกโค้ดทั้งหมด',
-      '2. เปิดไฟล์ Google Sheets -> ส่วนขยาย (Extensions) -> Apps Script -> วางทับโค้ดเดิม -> กดบันทึก (Ctrl+S)',
-      '3. กดปุ่ม "ทำให้ใช้งานได้" (Deploy) -> "จัดการการทำให้ใช้งานได้" (Manage deployments)',
-      '4. กดไอคอนแก้ไข (รูปดินสอ) -> เลือกรุ่นเป็น "รุ่นใหม่ (New version)" -> กด Deploy',
-      '5. กลับมาที่หน้านี้แล้วกดปุ่ม "📥 ดึงลิงก์ Sheet" ด้านบน ระบบจะสกัดพิกัดหมุดจริง (v4_exact_pin) ให้ครบทุกจุด'
+    const RAW_GAS_SOURCE = [
+      '/**',
+      ' * MEERANG - Google Sheets Cloud Database (v4_exact_pin: Direct Column K + Exact Pin)',
+      ' * วางทับใน Google Sheets -> Extensions -> Apps Script -> Save -> Deploy -> Manage deployments -> Edit -> New version',
+      ' */',
+      'var GAS_VERSION_ = "v4_exact_pin";',
+      'var TH_MONTHS_ = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];',
+      '',
+      'function onOpen() {',
+      '  try {',
+      '    SpreadsheetApp.getUi().createMenu("⚡ MEERANG")',
+      '      .addItem("💾 ซิงค์ลิงก์คอลัมน์ K & ข้อมูลจาก Trip_Stops_View เข้าแอป", "menuSaveViewToDb")',
+      '      .addItem("📍 บังคับแกะพิกัดหมุดจริง (v4) จากลิงก์คอลัมน์ K ทั้งหมด", "menuForceResolveAllLinks")',
+      '      .addToUi();',
+      '  } catch (e) {}',
+      '}',
+      '',
+      'function formatSheetTimestamp_(val) {',
+      '  if (val instanceof Date && !isNaN(val.getTime())) return Utilities.formatDate(val, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
+      '  return String(val || "");',
+      '}',
+      '',
+      'function extractCellUrl_(rawVal, dispVal, richVal, formulaVal) {',
+      '  if (richVal) {',
+      '    try {',
+      '      var u = richVal.getLinkUrl();',
+      '      if (u) return String(u).trim();',
+      '      var runs = richVal.getRuns();',
+      '      for (var i = 0; i < runs.length; i++) { var ru = runs[i].getLinkUrl(); if (ru) return String(ru).trim(); }',
+      '    } catch (e) {}',
+      '  }',
+      '  var f = String(formulaVal || "").trim();',
+      '  if (f) { var hm = f.match(/HYPERLINK\\s*\\(\\s*"([^"]+)"/i); if (hm && hm[1]) return hm[1].trim(); }',
+      '  var d = String(dispVal || "").trim();',
+      '  if (/^https?:\\/\\//i.test(d)) return d;',
+      '  return String(rawVal || "").trim();',
+      '}',
+      '',
+      'function formatDayDateForSheet_(tr, dayKey) {',
+      '  var dObj = (tr && tr.days && tr.days[dayKey]) ? tr.days[dayKey] : null;',
+      '  if (dObj && dObj.dateIso) {',
+      '    var p = String(dObj.dateIso).split("-");',
+      '    if (p.length === 3) {',
+      '      var y = parseInt(p[0], 10), m = parseInt(p[1], 10), d = parseInt(p[2], 10);',
+      '      if (!isNaN(y) && !isNaN(m) && !isNaN(d) && m >= 1 && m <= 12) return d + " " + TH_MONTHS_[m - 1] + " " + (y > 2400 ? y : y + 543);',
+      '    }',
+      '  }',
+      '  var rawTxt = dObj ? String(dObj.dateText || dObj.title || dObj.short || "") : "";',
+      '  var thMatch = rawTxt.match(/(\\d{1,2})\\s*(ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)\\s*(\\d{2,4})/);',
+      '  if (thMatch) {',
+      '    var yr = parseInt(thMatch[3], 10); if (yr < 100) yr += 2500; else if (yr < 2400) yr += 543;',
+      '    return parseInt(thMatch[1], 10) + " " + thMatch[2] + " " + yr;',
+      '  }',
+      '  return dObj ? String(dObj.short || "") : "";',
+      '}',
+      '',
+      'function parseSheetDateCell_(val) {',
+      '  if (val === null || val === undefined || val === "") return null;',
+      '  var y, m, d;',
+      '  if (val instanceof Date && !isNaN(val.getTime())) {',
+      '    y = val.getFullYear(); if (y > 2400) y -= 543; m = val.getMonth() + 1; d = val.getDate();',
+      '  } else {',
+      '    var s = String(val).trim(); if (!s) return null;',
+      '    var isoM = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);',
+      '    var thM = s.match(/(\\d{1,2})\\s*(ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)\\s*(\\d{2,4})/);',
+      '    var slM = s.match(/^(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{2,4})$/);',
+      '    if (isoM) { y = parseInt(isoM[1],10); if (y>2400) y-=543; m = parseInt(isoM[2],10); d = parseInt(isoM[3],10); }',
+      '    else if (thM) { d = parseInt(thM[1],10); m = TH_MONTHS_.indexOf(thM[2])+1; var by = parseInt(thM[3],10); if (by<100) by+=2500; y = by>2400 ? by-543 : by; }',
+      '    else if (slM) { d = parseInt(slM[1],10); m = parseInt(slM[2],10); var sy = parseInt(slM[3],10); if (sy<100) sy+=2500; y = sy>2400 ? sy-543 : sy; }',
+      '  }',
+      '  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;',
+      '  var iso = y + "-" + (m<10?"0"+m:m) + "-" + (d<10?"0"+d:d);',
+      '  return { iso: iso, fullThai: d + " " + TH_MONTHS_[m-1] + " " + (y+543), shortThai: d + " " + TH_MONTHS_[m-1] + " " + ((y+543)%100) };',
+      '}',
+      '',
+      'function doGet(e) {',
+      '  try {',
+      '    var params = (e && e.parameter) ? e.parameter : {};',
+      '    var action = String(params.action || "ping").trim(), userKey = String(params.userKey || "meerang69").trim();',
+      '    if (action === "ping") return createJsonResponse({ ok: true, version: GAS_VERSION_, msg: "เชื่อมต่อ MEERANG Google Sheets Database (v4_exact_pin) สำเร็จ!" });',
+      '    if (action === "resolveUrl") {',
+      '      var resolved = resolveGoogleMapsLocation(String(params.url || "").trim(), String(params.name || "").trim());',
+      '      return createJsonResponse({ ok: true, version: GAS_VERSION_, found: Boolean(resolved), result: resolved || null });',
+      '    }',
+      '    if (action === "load") {',
+      '      var startMs = Date.now(), ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '      var dbSheet = ss.getSheetByName("Trips_DB"), viewSheet = ss.getSheetByName("Trip_Stops_View");',
+      '      var tripsData = [], gearData = [], activeTripId = "", dbRowIdx = -1;',
+      '      var updatedStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
+      '      if (dbSheet && dbSheet.getLastRow() > 1) {',
+      '        var rows = dbSheet.getDataRange().getValues();',
+      '        for (var i = 1; i < rows.length; i++) {',
+      '          if (String(rows[i][0]).trim() === userKey) {',
+      '            dbRowIdx = i + 1; updatedStr = formatSheetTimestamp_(rows[i][1]); activeTripId = String(rows[i][2] || "");',
+      '            try { tripsData = JSON.parse(rows[i][4] || "[]"); } catch (e1) { tripsData = []; }',
+      '            try { gearData = JSON.parse(rows[i][5] || "[]"); } catch (e2) { gearData = []; }',
+      '            break;',
+      '          }',
+      '        }',
+      '      }',
+      '      var changed = false;',
+      '      for (var nt = 0; nt < tripsData.length; nt++) { if (normalizeTripDays_(tripsData[nt])) changed = true; }',
+      '      if (viewSheet && viewSheet.getLastRow() > 1) { if (mergeViewSheetEditsIntoTrips_(ss, userKey, tripsData)) changed = true; }',
+      '      if (!tripsData.length) return createJsonResponse({ ok: true, version: GAS_VERSION_, found: false });',
+      '      if (autoResolvePendingLinks_(tripsData, startMs, 16000)) changed = true;',
+      '      if (changed && dbSheet) {',
+      '        updatedStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
+      '        if (dbRowIdx > 0) {',
+      '          dbSheet.getRange(dbRowIdx, 2).setValue(updatedStr); dbSheet.getRange(dbRowIdx, 4).setValue(tripsData.length); dbSheet.getRange(dbRowIdx, 5).setValue(JSON.stringify(tripsData));',
+      '        } else { dbSheet.appendRow([userKey, updatedStr, tripsData[0].id || "", tripsData.length, JSON.stringify(tripsData), "[]"]); }',
+      '      }',
+      '      return createJsonResponse({ ok: true, version: GAS_VERSION_, found: true, updatedAt: updatedStr, activeTripId: activeTripId || (tripsData[0] ? tripsData[0].id : ""), trips: tripsData, gearList: gearData });',
+      '    }',
+      '    return createJsonResponse({ ok: false, version: GAS_VERSION_, error: "Unknown action: " + action });',
+      '  } catch (err) { return createJsonResponse({ ok: false, version: GAS_VERSION_, error: String(err) }); }',
+      '}',
+      '',
+      'function doPost(e) {',
+      '  var lock = LockService.getScriptLock();',
+      '  try {',
+      '    lock.waitLock(10000); var startMs = Date.now();',
+      '    var body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");',
+      '    var userKey = String(body.userKey || "meerang69").trim() || "meerang69", activeTripId = String(body.activeTripId || "");',
+      '    var trips = Array.isArray(body.trips) ? body.trips : [], gearList = Array.isArray(body.gearList) ? body.gearList : [];',
+      '    var nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss"), ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '    preserveExistingColumnKLinks_(ss, userKey, trips);',
+      '    for (var nt = 0; nt < trips.length; nt++) normalizeTripDays_(trips[nt]);',
+      '    var coordsUpdated = autoResolvePendingLinks_(trips, startMs, 16000);',
+      '    var dbSheet = ss.getSheetByName("Trips_DB");',
+      '    if (!dbSheet) {',
+      '      dbSheet = ss.insertSheet("Trips_DB");',
+      '      var dbHeaders = ["User_Key", "Updated_At", "Active_Trip_ID", "Total_Trips", "Trips_JSON", "Gear_JSON"];',
+      '      dbSheet.appendRow(dbHeaders); dbSheet.getRange(1, 1, 1, dbHeaders.length).setFontWeight("bold").setBackground("#10b981").setFontColor("#ffffff"); dbSheet.setFrozenRows(1);',
+      '    }',
+      '    var rows = dbSheet.getDataRange().getValues(), targetRow = -1;',
+      '    for (var i = 1; i < rows.length; i++) { if (String(rows[i][0]).trim() === userKey) { targetRow = i + 1; break; } }',
+      '    var record = [userKey, nowStr, activeTripId, trips.length, JSON.stringify(trips), JSON.stringify(gearList)];',
+      '    if (targetRow > 0) dbSheet.getRange(targetRow, 1, 1, record.length).setValues([record]); else dbSheet.appendRow(record);',
+      '    updateReadableStopsSheet(ss, userKey, trips, nowStr);',
+      '    return createJsonResponse({ ok: true, version: GAS_VERSION_, savedAt: nowStr, userKey: userKey, tripCount: trips.length, coordsUpdated: coordsUpdated, trips: trips });',
+      '  } catch (err) { return createJsonResponse({ ok: false, version: GAS_VERSION_, error: String(err) }); }',
+      '  finally { try { lock.releaseLock(); } catch (re) {} }',
+      '}',
+      '',
+      'function preserveExistingColumnKLinks_(ss, userKey, trips) {',
+      '  var viewSheet = ss.getSheetByName("Trip_Stops_View");',
+      '  if (!viewSheet || viewSheet.getLastRow() <= 1 || !Array.isArray(trips)) return;',
+      '  var range = viewSheet.getDataRange(), vals = range.getValues(), disps = range.getDisplayValues(), richs = range.getRichTextValues(), forms = range.getFormulas();',
+      '  var head = vals[0] || [], colName = head.indexOf("ชื่อสถานที่") >= 0 ? head.indexOf("ชื่อสถานที่") : 5, colLink = head.indexOf("ลิงก์ Google Maps") >= 0 ? head.indexOf("ลิงก์ Google Maps") : 10;',
+      '  var savedLinks = {};',
+      '  for (var r = 1; r < vals.length; r++) {',
+      '    if (String(vals[r][0] || "").trim() !== userKey) continue;',
+      '    var url = extractCellUrl_(vals[r][colLink], disps[r][colLink], richs[r][colLink], forms[r][colLink]);',
+      '    if (isDirectShareableGoogleMapsUrl_(url) && !/\\/maps\\/search\\/\\?api=1&query=/i.test(url)) savedLinks[String(vals[r][1] || "").trim() + "||" + String(vals[r][colName] || "").trim()] = url;',
+      '  }',
+      '  for (var t = 0; t < trips.length; t++) {',
+      '    var tr = trips[t] || {}, stops = Array.isArray(tr.stops) ? tr.stops : [];',
+      '    for (var s = 0; s < stops.length; s++) {',
+      '      var st = stops[s]; if (!st) continue;',
+      '      var curUrl = String(st.sheetLink || st.pid || "").trim();',
+      '      if (!curUrl || /\\/maps\\/search\\/\\?api=1&query=/i.test(curUrl)) {',
+      '        var k = String(tr.title || "").trim() + "||" + String(st.name || "").trim();',
+      '        if (savedLinks[k]) { st.pid = savedLinks[k]; st.sheetLink = savedLinks[k]; }',
+      '      }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'function updateReadableStopsSheet(ss, userKey, trips, nowStr) {',
+      '  var viewSheet = ss.getSheetByName("Trip_Stops_View") || ss.insertSheet("Trip_Stops_View");',
+      '  var headers = ["User_Key", "ชื่อทริป", "ลำดับ", "วัน", "วันที่", "ชื่อสถานที่", "หมวดหมู่", "เวลาเที่ยว (นาที)", "ค่าที่พัก (บาท)", "หมายเหตุ", "ลิงก์ Google Maps", "อัปเดตล่าสุด"];',
+      '  var keptRows = [];',
+      '  if (viewSheet.getLastRow() > 1) {',
+      '    var range = viewSheet.getDataRange(), existing = range.getValues(), disps = range.getDisplayValues(), richs = range.getRichTextValues(), forms = range.getFormulas(), exHead = existing[0] || [];',
+      '    var findCol = function(n, fb) { var i = exHead.indexOf(n); return i >= 0 ? i : fb; };',
+      '    var idxName = findCol("ชื่อสถานที่", 5), idxDate = exHead.indexOf("วันที่") >= 0 ? exHead.indexOf("วันที่") : (idxName === 5 ? 4 : -1);',
+      '    var idxType = findCol("หมวดหมู่", idxName + 1), idxStay = findCol("เวลาเที่ยว (นาที)", idxName + 2), idxCost = findCol("ค่าที่พัก (บาท)", idxName + 3), idxNote = findCol("หมายเหตุ", idxName + 4), idxLink = findCol("ลิงก์ Google Maps", idxNote + 1), idxUpd = findCol("อัปเดตล่าสุด", idxLink + 1);',
+      '    for (var r = 1; r < existing.length; r++) {',
+      '      if (String(existing[r][0]).trim() !== userKey) {',
+      '        var dv = idxDate >= 0 ? existing[r][idxDate] : "";',
+      '        if (dv instanceof Date) { var pk = parseSheetDateCell_(dv); dv = pk ? pk.fullThai : ""; }',
+      '        var kl = extractCellUrl_(existing[r][idxLink], disps[r][idxLink], richs[r][idxLink], forms[r][idxLink]);',
+      '        keptRows.push([existing[r][0]||"", existing[r][1]||"", existing[r][2]||"", existing[r][3]||"", dv||"", existing[r][idxName]||"", existing[r][idxType]||"", existing[r][idxStay]||0, existing[r][idxCost]||0, existing[r][idxNote]||"", kl||"", formatSheetTimestamp_(existing[r][idxUpd])]);',
+      '      }',
+      '    }',
+      '  }',
+      '  var newRows = [];',
+      '  for (var t = 0; t < trips.length; t++) {',
+      '    var tr = trips[t] || {}, stops = Array.isArray(tr.stops) ? tr.stops : [];',
+      '    for (var s = 0; s < stops.length; s++) {',
+      '      var st = stops[s] || {};',
+      '      newRows.push([userKey, tr.title||"", s+1, st.day||"", formatDayDateForSheet_(tr, st.day), st.name||"", st.type||"travel", Number(st.stay)||0, Number(st.cost)||0, st.note||"", buildCleanGoogleMapsUrl_(st), nowStr]);',
+      '    }',
+      '  }',
+      '  var finalTable = [headers].concat(keptRows, newRows);',
+      '  viewSheet.clearContents();',
+      '  viewSheet.getRange(1, 1, finalTable.length, headers.length).setValues(finalTable);',
+      '  viewSheet.getRange(1, 5, finalTable.length, 1).setNumberFormat("@");',
+      '  viewSheet.getRange(1, 1, 1, headers.length).setFontWeight("bold").setBackground("#f59e0b").setFontColor("#000000");',
+      '  viewSheet.setFrozenRows(1);',
+      '}',
+      '',
+      'function isDirectShareableGoogleMapsUrl_(raw) {',
+      '  var s = String(raw || "").trim();',
+      '  return /^https?:\\/\\/(maps\\.app\\.goo\\.gl\\/|goo\\.gl\\/maps|(?:www\\.|maps\\.)?google\\.[a-z.]+\\/maps)/i.test(s) && !/place_id:/i.test(s);',
+      '}',
+      'function buildCleanGoogleMapsUrl_(st) {',
+      '  var rawPid = String((st && (st.sheetLink || st.pid)) || "").trim();',
+      '  if (isDirectShareableGoogleMapsUrl_(rawPid) || /^https?:\\/\\//i.test(rawPid)) return rawPid;',
+      '  var cleanPid = extractCleanPlaceIdFromText(rawPid), cleanName = cleanPlaceNameForQuery(st && st.name);',
+      '  if (cleanPid) return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(cleanName || "Thailand") + "&query_place_id=" + encodeURIComponent(cleanPid);',
+      '  if (cleanName) return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(cleanName);',
+      '  return "";',
+      '}',
+      'function extractCleanPlaceIdFromText(raw) {',
+      '  var s = String(raw || "").trim(); if (!s) return "";',
+      '  var m = s.match(/(?:place_id[:=]|query_place_id=|destination_place_id=)(ChIJ[A-Za-z0-9_-]+)/i);',
+      '  if (m && m[1]) return m[1];',
+      '  return /^ChIJ[A-Za-z0-9_-]{10,}$/.test(s) ? s : "";',
+      '}',
+      'function cleanPlaceNameForQuery(name) {',
+      '  return String(name || "").replace(/^\\s*\\d+\\.\\s*/, "").replace(/^🏠\\s*/, "").replace(/^แวะ\\s+/, "").replace(/\\s*\\+\\s*อาหารเช้า.*$/i, "").replace(/\\s*\\*+.*$/, "").trim();',
+      '}',
+      '',
+      'function extractCoordsFromUrlOnly_(urlStr) {',
+      '  var s = String(urlStr || "").trim().replace(/&amp;/gi, "&").replace(/%21/gi, "!").replace(/%2C/gi, ",").replace(/%3D/gi, "=");',
+      '  if (!s) return null;',
+      '  var placeName = "", nm = s.match(/\\/maps\\/place\\/([^\\/@?"<>]+)/i);',
+      '  if (nm && nm[1]) { try { var dn = decodeURIComponent(nm[1].replace(/\\+/g, " ")).trim(); if (dn && !/^-?\\d+\\.\\d+/.test(dn) && !/^data=/i.test(dn)) placeName = dn; } catch (e) {} }',
+      '  var exactPin = s.match(/!8m2!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/);',
+      '  if (exactPin) return { lat: Number(parseFloat(exactPin[1]).toFixed(6)), lng: Number(parseFloat(exactPin[2]).toFixed(6)), name: placeName, exactPin: true };',
+      '  var all3d = [], re3d = /!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/g, m3d;',
+      '  while ((m3d = re3d.exec(s)) !== null) all3d.push(m3d);',
+      '  if (all3d.length > 0) { var l3 = all3d[all3d.length - 1]; return { lat: Number(parseFloat(l3[1]).toFixed(6)), lng: Number(parseFloat(l3[2]).toFixed(6)), name: placeName, exactPin: true }; }',
+      '  if (!/query_place_id=|destination_place_id=|place_id:/i.test(s)) {',
+      '    var qm = s.match(/(?:[?&](?:q|query|ll|destination|sll|daddr|center)=|\\/maps\\/(?:search|place|dir)\\/)(-?\\d+\\.\\d+)(?:,|\\s|\\+)+(-?\\d+\\.\\d+)/i);',
+      '    if (qm) return { lat: Number(parseFloat(qm[1]).toFixed(6)), lng: Number(parseFloat(qm[2]).toFixed(6)), name: placeName, exactPin: true };',
+      '  }',
+      '  if (!/0x[0-9a-f]+:0x[0-9a-f]+/i.test(s) && !/[?&]cid=\\d+/i.test(s)) {',
+      '    var atm = s.match(/@(-?\\d+\\.\\d+),\\s*(-?\\d+\\.\\d+)/);',
+      '    if (atm) return { lat: Number(parseFloat(atm[1]).toFixed(6)), lng: Number(parseFloat(atm[2]).toFixed(6)), name: placeName, exactPin: true };',
+      '  }',
+      '  return null;',
+      '}',
+      '',
+      'function extractExactPinFromMapsHtml_(html, targetFtid) {',
+      '  var s = String(html || "").replace(/\\\\u0021/gi, "!").replace(/\\\\u003d/gi, "=").replace(/\\\\u0026/gi, "&").replace(/\\\\u002f/gi, "/").replace(/&amp;/gi, "&").replace(/%2C/gi, ",").replace(/%21/gi, "!");',
+      '  if (!s) return null;',
+      '  var okC = function(la, ln) { return !isNaN(la) && !isNaN(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180 && Math.abs(la) > 0.5 && Math.abs(la - 37.09024) > 0.01 && Math.abs(la - 15.870032) > 0.005; };',
+      '  if (targetFtid) {',
+      '    var idx = s.indexOf(targetFtid);',
+      '    while (idx >= 0) {',
+      '      var snip = s.substring(Math.max(0, idx - 360), Math.min(s.length, idx + 360));',
+      '      var p3 = snip.match(/!8m2!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/) || snip.match(/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/);',
+      '      if (p3 && okC(parseFloat(p3[1]), parseFloat(p3[2]))) return { lat: Number(parseFloat(p3[1]).toFixed(6)), lng: Number(parseFloat(p3[2]).toFixed(6)), exactPin: true };',
+      '      var na = snip.match(/\\[null,null,(-?\\d{1,2}\\.\\d{4,}),(-?\\d{2,3}\\.\\d{4,})\\]/);',
+      '      if (na && okC(parseFloat(na[1]), parseFloat(na[2]))) return { lat: Number(parseFloat(na[1]).toFixed(6)), lng: Number(parseFloat(na[2]).toFixed(6)), exactPin: true };',
+      '      idx = s.indexOf(targetFtid, idx + targetFtid.length);',
+      '    }',
+      '  }',
+      '  var sm = s.match(/staticmap\\?[^"\'<>]*?(?:center|markers)=(?:[^"\'<>]*?\\|)?(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i);',
+      '  if (sm && okC(parseFloat(sm[1]), parseFloat(sm[2]))) return { lat: Number(parseFloat(sm[1]).toFixed(6)), lng: Number(parseFloat(sm[2]).toFixed(6)), exactPin: true };',
+      '  var am = s.match(/APP_INITIALIZATION_STATE\\s*=\\s*\\[\\[\\[\\d+(?:\\.\\d+)?,(-?\\d{2,3}\\.\\d{4,}),(-?\\d{1,2}\\.\\d{4,})\\]/);',
+      '  if (am && okC(parseFloat(am[2]), parseFloat(am[1]))) return { lat: Number(parseFloat(am[2]).toFixed(6)), lng: Number(parseFloat(am[1]).toFixed(6)), exactPin: true };',
+      '  var e8 = s.match(/!8m2!3d(-?\\d+\\.\\d{4,})!4d(-?\\d+\\.\\d{4,})/);',
+      '  if (e8 && okC(parseFloat(e8[1]), parseFloat(e8[2]))) return { lat: Number(parseFloat(e8[1]).toFixed(6)), lng: Number(parseFloat(e8[2]).toFixed(6)), exactPin: true };',
+      '  return null;',
+      '}',
+      '',
+      'function extractOgTitlePlaceName_(html) {',
+      '  var m = html.match(/<meta\\s+[^>]*property="og:title"[^>]*content="([^"]+)"/i) || html.match(/<meta\\s+[^>]*content="([^"]+)"[^>]*property="og:title"/i) || html.match(/<meta\\s+[^>]*itemprop="name"[^>]*content="([^"]+)"/i) || html.match(/<title>([^<]+)<\\/title>/i);',
+      '  return (m && m[1]) ? String(m[1]).replace(/&amp;/g, "&").replace(/&#39;/g, "\'").replace(/&quot;/g, "\\"").replace(/\\s*[·\\-|]\\s*Google Maps.*$/i, "").replace(/^Google Maps$/i, "").trim() : "";',
+      '}',
+      'function extractFtidFromText_(t) { var m = String(t || "").match(/(0x[0-9a-f]+:0x[0-9a-f]+)/i); return m ? m[1].toLowerCase() : ""; }',
+      'function extractCidFromText_(t) { var m = String(t || "").match(/[?&]cid=(\\d+)/i) || String(t || "").match(/ludocid=(\\d+)/i); return m ? m[1] : ""; }',
+      '',
+      'function resolveGoogleMapsLocation(rawUrlOrPid, placeName) {',
+      '  var raw = String(rawUrlOrPid || "").trim(), cleanPid = extractCleanPlaceIdFromText(raw), userLabel = cleanPlaceNameForQuery(placeName);',
+      '  var isDirectMapLink = isDirectShareableGoogleMapsUrl_(raw) && !/\\/maps\\/search\\/\\?api=1&query=/i.test(raw);',
+      '  var linkName = "", targetFtid = extractFtidFromText_(raw), targetCid = extractCidFromText_(raw);',
+      '  var direct = extractCoordsFromUrlOnly_(raw);',
+      '  if (direct) { direct.placeId = cleanPid || ""; if (!direct.name && userLabel) direct.name = userLabel; return direct; }',
+      '  if (/^https?:\\/\\//i.test(raw) && !cleanPid) {',
+      '    var dHdr = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36", "Accept-Language": "th,en;q=0.9", "Cookie": "CONSENT=YES+cb.20240101-04-p0.th+FX+999" };',
+      '    var bHdr = { "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "Accept-Language": "th,en;q=0.9", "Cookie": "CONSENT=YES+cb.20240101-04-p0.th+FX+999" };',
+      '    var lastUrl = raw, curUrl = raw;',
+      '    try {',
+      '      for (var hop = 0; hop < 9; hop++) {',
+      '        var resp = UrlFetchApp.fetch(curUrl, { followRedirects: false, muteHttpExceptions: true, headers: dHdr });',
+      '        var hdrs = resp.getHeaders() || {}, nextLoc = hdrs["Location"] || hdrs["location"] || "";',
+      '        if (nextLoc) {',
+      '          if (nextLoc.indexOf("/") === 0) { var om = curUrl.match(/^(https?:\\/\\/[^\\/]+)/i); if (om) nextLoc = om[1] + nextLoc; }',
+      '          lastUrl = nextLoc;',
+      '          var hp = extractCleanPlaceIdFromText(nextLoc); if (hp && !cleanPid) cleanPid = hp;',
+      '          var hf = extractFtidFromText_(nextLoc); if (hf) targetFtid = hf;',
+      '          var hc = extractCidFromText_(nextLoc); if (hc) targetCid = hc;',
+      '          var hnm = nextLoc.match(/\\/maps\\/place\\/([^\\/@?]+)/i) || nextLoc.match(/[?&](?:q|query)=([^&]+)/i);',
+      '          if (hnm && hnm[1]) { try { var dec = decodeURIComponent(hnm[1].replace(/\\+/g, " ")).trim(); if (dec && !/^-?\\d+\\.\\d+/.test(dec) && !/^place_id:/i.test(dec)) linkName = dec; } catch (e) {} }',
+      '          var hParsed = extractCoordsFromUrlOnly_(nextLoc);',
+      '          if (hParsed) { hParsed.name = hParsed.name || linkName || userLabel; hParsed.placeId = cleanPid || ""; return hParsed; }',
+      '          curUrl = nextLoc;',
+      '        } else {',
+      '          var bodyHtml = resp.getContentText() || "";',
+      '          if (!targetFtid) targetFtid = extractFtidFromText_(bodyHtml);',
+      '          if (!targetCid) targetCid = extractCidFromText_(bodyHtml);',
+      '          var et = extractOgTitlePlaceName_(bodyHtml); if (et) linkName = et;',
+      '          var bp = extractExactPinFromMapsHtml_(bodyHtml, targetFtid);',
+      '          if (bp) { bp.name = (linkName ? linkName.split("·")[0].trim() : "") || userLabel; bp.placeId = cleanPid || ""; return bp; }',
+      '          var mr = bodyHtml.match(/http-equiv=["\']?refresh["\']?[^>]*content=["\'][^"\']*url=([^"\'>\\s]+)/i);',
+      '          var cm = bodyHtml.match(/href="(https:\\/\\/(?:www\\.|maps\\.)?google\\.[^"]+\\/maps[^"]*)"/i) || bodyHtml.match(/href="(https:\\/\\/maps\\.google\\.[^"]+)"/i);',
+      '          var nh = (mr && mr[1]) ? mr[1] : (cm && cm[1] ? cm[1] : "");',
+      '          if (nh) {',
+      '            nh = nh.replace(/&amp;/g, "&"); lastUrl = nh;',
+      '            if (!targetFtid) targetFtid = extractFtidFromText_(nh); if (!targetCid) targetCid = extractCidFromText_(nh);',
+      '            var hup = extractCoordsFromUrlOnly_(nh);',
+      '            if (hup) { hup.name = hup.name || linkName || userLabel; hup.placeId = cleanPid || extractCleanPlaceIdFromText(nh) || ""; return hup; }',
+      '            if (nh !== curUrl) { curUrl = nh; continue; }',
+      '          }',
+      '          break;',
+      '        }',
+      '      }',
+      '      if (lastUrl) {',
+      '        var bHtml = UrlFetchApp.fetch(lastUrl, { followRedirects: true, muteHttpExceptions: true, headers: bHdr }).getContentText() || "";',
+      '        if (!linkName) linkName = extractOgTitlePlaceName_(bHtml); if (!targetFtid) targetFtid = extractFtidFromText_(bHtml);',
+      '        var bParsed = extractExactPinFromMapsHtml_(bHtml, targetFtid);',
+      '        if (bParsed) { bParsed.name = (linkName ? linkName.split("·")[0].trim() : "") || userLabel; bParsed.placeId = cleanPid || ""; return bParsed; }',
+      '      }',
+      '      var embUrl = targetCid ? ("https://maps.google.com/maps?cid=" + encodeURIComponent(targetCid) + "&hl=th&output=embed") : (targetFtid ? ("https://maps.google.com/maps?q=" + encodeURIComponent(linkName ? linkName.split("·")[0].trim() : "") + "&ftid=" + encodeURIComponent(targetFtid) + "&hl=th&output=embed") : "");',
+      '      if (embUrl) {',
+      '        var eHtml = UrlFetchApp.fetch(embUrl, { followRedirects: true, muteHttpExceptions: true, headers: dHdr }).getContentText() || "";',
+      '        var eParsed = extractExactPinFromMapsHtml_(eHtml, targetFtid);',
+      '        if (eParsed) { eParsed.name = (linkName ? linkName.split("·")[0].trim() : "") || userLabel; eParsed.placeId = cleanPid || ""; return eParsed; }',
+      '      }',
+      '    } catch (fe) {}',
+      '  }',
+      '  var queries = [];',
+      '  if (linkName) {',
+      '    var ft = linkName.replace(/\\s*·\\s*/g, " ").trim(); if (ft) queries.push(ft);',
+      '    var pt = linkName.split("·")[0].trim(); if (pt && queries.indexOf(pt) < 0) queries.push(pt);',
+      '  } else if (!isDirectMapLink && userLabel) { queries.push(userLabel); }',
+      '  for (var qi = 0; qi < queries.length; qi++) {',
+      '    try {',
+      '      var geo = Maps.newGeocoder().setLanguage("th").setRegion("th").setBounds(5.5, 97.3, 20.6, 105.7).geocode(queries[qi]);',
+      '      if (geo && geo.status === "OK" && geo.results && geo.results.length > 0) {',
+      '        var ch = geo.results[0];',
+      '        if (cleanPid) { for (var r = 0; r < geo.results.length; r++) { if (geo.results[r].place_id === cleanPid) { ch = geo.results[r]; break; } } }',
+      '        var loc = ch.geometry && ch.geometry.location;',
+      '        if (loc && typeof loc.lat === "number") return { lat: Number(loc.lat.toFixed(6)), lng: Number(loc.lng.toFixed(6)), placeId: cleanPid || ch.place_id || "", name: (linkName ? linkName.split("·")[0].trim() : "") || userLabel, exactPin: true };',
+      '      }',
+      '    } catch (ge) {}',
+      '  }',
+      '  return null;',
+      '}',
+      '',
+      'function autoResolvePendingLinks_(trips, startMs, maxBudgetMs) {',
+      '  var updated = false; if (!Array.isArray(trips)) return false;',
+      '  var budget = maxBudgetMs || 16000, t0 = startMs || Date.now();',
+      '  for (var t = 0; t < trips.length; t++) {',
+      '    var stops = (trips[t] && Array.isArray(trips[t].stops)) ? trips[t].stops : [];',
+      '    for (var s = 0; s < stops.length; s++) {',
+      '      var st = stops[s]; if (!st || st._manualCoords) continue;',
+      '      var rawLink = String(st.sheetLink || st.pid || "").trim(); if (rawLink) st.pid = rawLink;',
+      '      var dc = extractCoordsFromUrlOnly_(rawLink);',
+      '      if (dc && !isNaN(dc.lat) && !isNaN(dc.lng)) {',
+      '        if (Number(st.lat) !== dc.lat || Number(st.lng) !== dc.lng || st._exactPinV4 !== rawLink) {',
+      '          st.lat = dc.lat; st.lng = dc.lng; st._exactPin = true; st._exactPinV4 = rawLink; st._resolvedFromUrl = rawLink;',
+      '          if (dc.name) st._gmapName = dc.name; updated = true;',
+      '        }',
+      '        continue;',
+      '      }',
+      '      if (Date.now() - t0 > budget) continue;',
+      '      var hasCoords = !isNaN(Number(st.lat)) && !isNaN(Number(st.lng)) && !(Number(st.lat) === 0 && Number(st.lng) === 0);',
+      '      var hasDirect = isDirectShareableGoogleMapsUrl_(rawLink) && !/\\/maps\\/search\\/\\?api=1&query=/i.test(rawLink);',
+      '      if (!hasCoords || (hasDirect && st._exactPinV4 !== rawLink)) {',
+      '        var res = resolveGoogleMapsLocation(rawLink, st.name || "");',
+      '        if (res && !isNaN(res.lat) && !isNaN(res.lng)) {',
+      '          st.lat = res.lat; st.lng = res.lng; if (!st.name && res.name) st.name = res.name; if (res.name) st._gmapName = res.name;',
+      '          st._exactPin = true; if (rawLink) { st._exactPinV4 = rawLink; st._resolvedFromUrl = rawLink; }',
+      '          if (res.placeId) { st._resolvedPid = res.placeId; st._verifiedPid = true; } updated = true;',
+      '        }',
+      '      }',
+      '    }',
+      '  }',
+      '  return updated;',
+      '}',
+      '',
+      'function mergeViewSheetEditsIntoTrips_(ss, userKey, trips) {',
+      '  var viewSheet = ss.getSheetByName("Trip_Stops_View");',
+      '  if (!viewSheet || viewSheet.getLastRow() <= 1 || !Array.isArray(trips)) return false;',
+      '  var range = viewSheet.getDataRange(), viewRows = range.getValues(), dispRows = range.getDisplayValues(), richRows = range.getRichTextValues(), formRows = range.getFormulas(), head = viewRows[0] || [];',
+      '  var colDay = head.indexOf("วัน") >= 0 ? head.indexOf("วัน") : 3, colName = head.indexOf("ชื่อสถานที่") >= 0 ? head.indexOf("ชื่อสถานที่") : 5;',
+      '  var colDate = head.indexOf("วันที่") >= 0 ? head.indexOf("วันที่") : (colName === 5 ? 4 : -1), colType = head.indexOf("หมวดหมู่") >= 0 ? head.indexOf("หมวดหมู่") : colName + 1;',
+      '  var colStay = head.indexOf("เวลาเที่ยว (นาที)") >= 0 ? head.indexOf("เวลาเที่ยว (นาที)") : colName + 2, colCost = head.indexOf("ค่าที่พัก (บาท)") >= 0 ? head.indexOf("ค่าที่พัก (บาท)") : colName + 3;',
+      '  var colNote = head.indexOf("หมายเหตุ") >= 0 ? head.indexOf("หมายเหตุ") : colName + 4, colLink = head.indexOf("ลิงก์ Google Maps") >= 0 ? head.indexOf("ลิงก์ Google Maps") : colNote + 1;',
+      '  var grouped = {}, order = [];',
+      '  for (var v = 1; v < viewRows.length; v++) {',
+      '    if (String(viewRows[v][0] || "").trim() !== userKey) continue;',
+      '    var tTitle = String(viewRows[v][1] || "").trim() || "ทริปของฉัน", pName = String(viewRows[v][colName] || "").trim();',
+      '    var cLink = extractCellUrl_(viewRows[v][colLink], dispRows[v][colLink], richRows[v][colLink], formRows[v][colLink]);',
+      '    if (!pName && !cLink) continue;',
+      '    if (!grouped[tTitle]) { grouped[tTitle] = []; order.push(tTitle); }',
+      '    grouped[tTitle].push({ seq: Number(viewRows[v][2]) || (grouped[tTitle].length + 1), day: String(viewRows[v][colDay] || "D1").trim() || "D1", dateRaw: (colDate >= 0 && dispRows[v] && dispRows[v][colDate]) ? String(dispRows[v][colDate]).trim() : (colDate >= 0 ? viewRows[v][colDate] : ""), name: pName || "หมุดจาก Google Maps", type: String(viewRows[v][colType] || "travel").trim() || "travel", stay: Number(viewRows[v][colStay]) || 0, cost: Number(String(viewRows[v][colCost] || "0").replace(/,/g, "")) || 0, note: viewRows[v][colNote] !== undefined ? String(viewRows[v][colNote]) : "", link: cLink });',
+      '  }',
+      '  if (!order.length) return false;',
+      '  var changed = false;',
+      '  for (var ti = 0; ti < order.length; ti++) {',
+      '    var tk = order[ti], sStops = grouped[tk]; sStops.sort(function(a, b) { return a.seq - b.seq; });',
+      '    var tr = null;',
+      '    for (var j = 0; j < trips.length; j++) { if (String(trips[j].title || "").trim() === tk) { tr = trips[j]; break; } }',
+      '    if (!tr && trips.length === 1 && order.length === 1) { tr = trips[0]; if (tr.title !== tk) { tr.title = tk; changed = true; } }',
+      '    if (!tr) { tr = { id: "trip_" + Date.now() + "_" + ti, title: tk, dayOrder: ["D1"], days: { D1: { short: "D1", title: "D1", start: "08:00" } }, stops: [] }; trips.push(tr); changed = true; }',
+      '    normalizeTripDays_(tr);',
+      '    var oldStops = Array.isArray(tr.stops) ? tr.stops : [], nextStops = [];',
+      '    for (var idx = 0; idx < sStops.length; idx++) {',
+      '      var row = sStops[idx], ex = oldStops[idx];',
+      '      if (!ex || (ex.name !== row.name && ex.pid !== row.link)) {',
+      '        ex = null;',
+      '        for (var os = 0; os < oldStops.length; os++) {',
+      '          if ((row.link && (oldStops[os].pid === row.link || oldStops[os].sheetLink === row.link)) || (oldStops[os].name === row.name && oldStops[os].day === row.day)) { ex = oldStops[os]; break; }',
+      '        }',
+      '      }',
+      '      var stObj = ex ? JSON.parse(JSON.stringify(ex)) : { id: "st_" + Date.now() + "_" + idx };',
+      '      if (stObj.day !== row.day) { stObj.day = row.day; changed = true; }',
+      '      if (stObj.name !== row.name) { stObj.name = row.name; changed = true; }',
+      '      if (stObj.type !== row.type) { stObj.type = row.type; changed = true; }',
+      '      if ((Number(stObj.stay) || 0) !== row.stay) { stObj.stay = row.stay; changed = true; }',
+      '      if ((Number(stObj.cost) || 0) !== row.cost) { stObj.cost = row.cost; changed = true; }',
+      '      if (String(stObj.note || "") !== row.note) { stObj.note = row.note; changed = true; }',
+      '      if (row.link && (stObj.pid !== row.link || stObj.sheetLink !== row.link)) {',
+      '        if (stObj.pid !== row.link) { stObj._exactPin = false; stObj._exactPinV4 = ""; stObj._resolvedFromUrl = ""; stObj._manualCoords = false; }',
+      '        stObj.pid = row.link; stObj.sheetLink = row.link; changed = true;',
+      '      }',
+      '      if (row.dateRaw) {',
+      '        var pd = parseSheetDateCell_(row.dateRaw);',
+      '        if (pd) { if (stObj.dateText !== pd.fullThai) { stObj.dateText = pd.fullThai; changed = true; } if (applyParsedDateToDay_(tr, row.day, pd)) changed = true; }',
+      '      }',
+      '      if (tr.dayOrder.indexOf(row.day) < 0) { tr.dayOrder.push(row.day); if (!tr.days[row.day]) tr.days[row.day] = { short: row.day, title: row.day, start: "08:00" }; changed = true; }',
+      '      nextStops.push(stObj);',
+      '    }',
+      '    if (oldStops.length !== nextStops.length) changed = true;',
+      '    tr.stops = nextStops;',
+      '  }',
+      '  return changed;',
+      '}',
+      '',
+      'function normalizeTripDays_(tr) {',
+      '  if (!tr || typeof tr !== "object") return false;',
+      '  var changed = false, stops = Array.isArray(tr.stops) ? tr.stops : [], stopDaySet = {}, cleanDays = {};',
+      '  for (var i = 0; i < stops.length; i++) if (stops[i] && stops[i].day) stopDaySet[String(stops[i].day).trim()] = true;',
+      '  if (Array.isArray(tr.days)) {',
+      '    changed = true;',
+      '    for (var a = 0; a < tr.days.length; a++) { var it = tr.days[a]; if (it && typeof it === "object") cleanDays[String(it.id || it.key || it.day || ("D" + (a + 1))).trim()] = it; }',
+      '  } else if (tr.days && typeof tr.days === "object") {',
+      '    var ks = Object.keys(tr.days);',
+      '    for (var k = 0; k < ks.length; k++) {',
+      '      if (/^\\d+$/.test(ks[k]) && !stopDaySet[ks[k]]) { changed = true; continue; }',
+      '      cleanDays[ks[k]] = tr.days[ks[k]];',
+      '    }',
+      '  } else changed = true;',
+      '  var nextOrder = [];',
+      '  if (Array.isArray(tr.dayOrder)) {',
+      '    for (var o = 0; o < tr.dayOrder.length; o++) {',
+      '      var ok = String(tr.dayOrder[o] || "").trim(); if (!ok || (/^\\d+$/.test(ok) && !stopDaySet[ok])) { changed = true; continue; }',
+      '      if (nextOrder.indexOf(ok) < 0) nextOrder.push(ok);',
+      '    }',
+      '  } else changed = true;',
+      '  for (var s = 0; s < stops.length; s++) {',
+      '    var sd = String((stops[s] && stops[s].day) || "D1").trim(); if (stops[s]) stops[s].day = sd;',
+      '    if (!cleanDays[sd]) { cleanDays[sd] = { short: sd, dateIso: "", dateText: "", title: sd, start: "08:00" }; changed = true; }',
+      '    if (nextOrder.indexOf(sd) < 0) { nextOrder.push(sd); changed = true; }',
+      '  }',
+      '  var rks = Object.keys(cleanDays);',
+      '  for (var rk = 0; rk < rks.length; rk++) if (nextOrder.indexOf(rks[rk]) < 0) { nextOrder.push(rks[rk]); changed = true; }',
+      '  if (!nextOrder.length) { nextOrder = ["D1"]; cleanDays.D1 = { short: "D1", dateIso: "", dateText: "", title: "D1", start: "08:00" }; changed = true; }',
+      '  tr.days = cleanDays; tr.dayOrder = nextOrder; return changed;',
+      '}',
+      '',
+      'function applyParsedDateToDay_(tr, dk, pd) {',
+      '  if (!tr || !dk || !pd) return false;',
+      '  var cl = dk + "-" + pd.fullThai, cur = tr.days[dk];',
+      '  if (!cur) { tr.days[dk] = { short: cl, dateIso: pd.iso, dateText: pd.fullThai, title: cl, start: "08:00" }; return true; }',
+      '  if (cur.dateIso !== pd.iso || cur.dateText !== pd.fullThai || cur.short !== cl) {',
+      '    cur.dateIso = pd.iso; cur.dateText = pd.fullThai; cur.short = cl;',
+      '    var tp = String(cur.title || "").split("—"); cur.title = tp.length > 1 ? (cl + " — " + tp.slice(1).join("—").trim()) : cl;',
+      '    return true;',
+      '  }',
+      '  return false;',
+      '}',
+      '',
+      'function menuSaveViewToDb() {',
+      '  var ss = SpreadsheetApp.getActiveSpreadsheet(), dbSheet = ss.getSheetByName("Trips_DB") || ss.insertSheet("Trips_DB");',
+      '  if (dbSheet.getLastRow() === 0) dbSheet.appendRow(["User_Key", "Updated_At", "Active_Trip_ID", "Total_Trips", "Trips_JSON", "Gear_JSON"]);',
+      '  var nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss"), dbRows = dbSheet.getDataRange().getValues();',
+      '  for (var i = 1; i < dbRows.length; i++) {',
+      '    var uk = String(dbRows[i][0] || "").trim(); if (!uk) continue;',
+      '    var trips = []; try { trips = JSON.parse(dbRows[i][4] || "[]"); } catch (e) {}',
+      '    mergeViewSheetEditsIntoTrips_(ss, uk, trips); autoResolvePendingLinks_(trips, Date.now(), 240000);',
+      '    dbSheet.getRange(i + 1, 2).setValue(nowStr); dbSheet.getRange(i + 1, 4).setValue(trips.length); dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(trips));',
+      '    updateReadableStopsSheet(ss, uk, trips, nowStr);',
+      '  }',
+      '  try { ss.toast("ซิงค์ลิงก์คอลัมน์ K และข้อมูลจาก Trip_Stops_View เรียบร้อย!", "⚡ MEERANG"); } catch (e) {}',
+      '}',
+      '',
+      'function menuForceResolveAllLinks() {',
+      '  var ss = SpreadsheetApp.getActiveSpreadsheet(), dbSheet = ss.getSheetByName("Trips_DB"); if (!dbSheet) return;',
+      '  var nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss"), dbRows = dbSheet.getDataRange().getValues();',
+      '  for (var i = 1; i < dbRows.length; i++) {',
+      '    var uk = String(dbRows[i][0] || "").trim(); if (!uk) continue;',
+      '    var trips = []; try { trips = JSON.parse(dbRows[i][4] || "[]"); } catch (e) {}',
+      '    mergeViewSheetEditsIntoTrips_(ss, uk, trips);',
+      '    for (var t = 0; t < trips.length; t++) {',
+      '      var stops = (trips[t] && Array.isArray(trips[t].stops)) ? trips[t].stops : [];',
+      '      for (var s = 0; s < stops.length; s++) if (stops[s]) { stops[s]._exactPinV4 = ""; stops[s]._resolvedFromUrl = ""; stops[s]._manualCoords = false; }',
+      '    }',
+      '    autoResolvePendingLinks_(trips, Date.now(), 240000);',
+      '    dbSheet.getRange(i + 1, 2).setValue(nowStr); dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(trips));',
+      '    updateReadableStopsSheet(ss, uk, trips, nowStr);',
+      '  }',
+      '  try { ss.toast("อัปเดตพิกัดหมุดจริง (v4) จากลิงก์คอลัมน์ K ทุกจุดเรียบร้อย!", "⚡ MEERANG"); } catch (e) {}',
+      '}',
+      '',
+      'function createJsonResponse(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }'
     ].join('\n');
 
     // ============================================================================
@@ -2978,35 +3501,12 @@
         `;
       }).join('');
 
-      const stops = dayItems.map(x => x.s);
-      const chunks = [];
-      for (let i = 0; i < stops.length; i += 9) {
-        const slice = stops.slice(i === 0 ? 0 : i - 1, i + 9);
-        if (slice.length >= 2) chunks.push(slice);
-      }
-      window._activeNavDayKey = dk;
-      window._activeNavChunks = chunks;
-
-      const multiRowsHtml = chunks.map((ch, idx) => `
-        <div style="padding:9px;background:var(--bg0);border:1px solid var(--bg3);border-radius:11px;display:flex;flex-direction:column;gap:6px;">
-          <div style="font-size:11.5px;font-weight:700;color:#fde68a;">เส้นทางรวมหลายจุด ${chunks.length > 1 ? 'ช่วงที่ ' + (idx + 1) : ''}: ${escHtml(ch[0].name)} → ${escHtml(ch[ch.length - 1].name)}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-            <button type="button" class="btn btn-sm btn-amber" onclick="launchVerifiedMultiStopNav(${idx}, false)">🚀 นำทางรวมตามแผน</button>
-            <button type="button" class="btn btn-sm btn-blue" onclick="launchVerifiedMultiStopNav(${idx}, true)">📍 เริ่มจาก GPS ปัจจุบัน</button>
-          </div>
-        </div>
-      `).join('');
-
       openMetaModal(`🚀 นำทาง ${formatDayCodeLabel(dk, trip.days[dk])}`, `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <div style="font-size:11.5px;font-weight:800;color:#6ee7b7;">🔗 เปิดลิงก์ Google Maps จาก Google Sheet (คอลัมน์ K) โดยตรง:</div>
           <button type="button" class="btn btn-sm" onclick="refreshDayPinsInModal('${escHtml(dk)}')">🔄 ซิงค์หมุดวันนี้ใหม่</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;">${directPinsHtml}</div>
-        <div style="border-top:1px solid var(--bg3);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
-          <div style="font-size:11px;color:var(--muted);">🛣️ หรือเปิดเส้นทางต่อเนื่องหลายจุดพร้อมกัน (ดึงพิกัดหมุดจริงจากลิงก์คอลัมน์ K อัตโนมัติ):</div>
-          ${multiRowsHtml}
-        </div>
       `);
     };
 
@@ -3023,40 +3523,6 @@
       renderAll();
       openDayNavOptionsModal(dk);
       showToast('✅ อัปเดตพิกัดหมุดจริงของวันนี้เรียบร้อย!');
-    };
-
-    window.launchVerifiedMultiStopNav = async function(chunkIdx, fromGps) {
-      const arr = (window._activeNavChunks || [])[chunkIdx];
-      if (!arr || arr.length < 2) return;
-
-      const navWin = window.open('about:blank', '_blank');
-
-      const unverified = arr.filter(s => {
-        const rawLink = String(s.sheetLink || s.pid || '').trim();
-        return isUserDirectSheetMapsLink(rawLink) && s._exactPinV4 !== rawLink && !s._manualCoords;
-      });
-
-      if (unverified.length > 0 && gsheetCfg.url) {
-        showToast(`📍 กำลังดึงพิกัดหมุดจริงจากลิงก์คอลัมน์ K (${unverified.length} จุด)...`);
-        await Promise.all(unverified.map(s => resolveStopCoordsInBackground(s, true)));
-        chunkRouteCache = {};
-        legCache = {};
-        saveData(false);
-        renderAll();
-        if (window._activeNavDayKey) openDayNavOptionsModal(window._activeNavDayKey);
-      }
-
-      const dest = stopToDirParam(arr[arr.length - 1]);
-      const wpArr = fromGps ? arr.slice(0, -1) : arr.slice(1, -1);
-      const origParam = fromGps ? '' : `&origin=${encodeURIComponent(stopToDirParam(arr[0]))}`;
-      const wpParam = wpArr.length ? `&waypoints=${encodeURIComponent(wpArr.map(stopToDirParam).join('|'))}` : '';
-      const finalUrl = `https://www.google.com/maps/dir/?api=1${origParam}&destination=${encodeURIComponent(dest)}${wpParam}&travelmode=driving`;
-
-      if (navWin) {
-        navWin.location.href = finalUrl;
-      } else {
-        window.location.href = finalUrl;
-      }
     };
 
     // ============================================================================
@@ -3221,9 +3687,25 @@
       document.getElementById('gs-sheet-url-inp').value = gsheetCfg.sheetUrl || '';
       document.getElementById('gs-key-inp').value = gsheetCfg.userKey || 'meerang69';
       document.getElementById('gs-auto-inp').checked = gsheetCfg.autoSync === true;
-      document.getElementById('gas-code-preview').textContent = GAS_SETUP_GUIDE;
+      document.getElementById('gas-code-preview').textContent = RAW_GAS_SOURCE;
       updateGSheetBadge();
       document.getElementById('modal-gsheet').classList.remove('hidden');
+    };
+
+    window.copyGasCode = function() {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = RAW_GAS_SOURCE;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('📋 คัดลอกโค้ด Google Apps Script ล่าสุด (v4_exact_pin) แล้ว!');
+      } catch (e) {
+        showToast('สามารถลากคลุมโค้ดในกล่องด้านล่างเพื่อคัดลอกได้เลย');
+      }
     };
 
     window.saveAndTestGSheet = async function() {
