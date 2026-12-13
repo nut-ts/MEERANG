@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>MEERANG - ค้นหาสถานที่ & ทริปของฉัน</title>
+  <title>MEERANG - ค้นหาสถานที่ & ทริปของฉัน (เชื่อมลิงก์ Google Maps จาก Sheet โดยตรง)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -26,6 +27,13 @@
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ป้องกัน Tailwind บีบภาพแผนที่ Leaflet */
+    #map img,
+    .leaflet-container img {
+      max-width: none !important;
+      max-height: none !important;
     }
 
     html, body {
@@ -184,7 +192,7 @@
 
     /* Bottom Sheet (Mobile) / Left Sidebar (Desktop) */
     .sheet {
-      height: 38dvh;
+      height: 40dvh;
       background: var(--bg1);
       border-top: 1px solid var(--bg3);
       border-radius: 18px 18px 0 0;
@@ -394,6 +402,22 @@
       border: 1px solid var(--bg3);
     }
 
+    /* Sync Progress Strip */
+    .sync-progress-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93c5fd;
+      font-size: 11.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
     /* Day Filter Chips */
     .day-chips {
       display: flex;
@@ -545,7 +569,7 @@
       color: #6ee7b7;
     }
 
-    /* Thai Date Picker Overlay (Displays D1-25 ธ.ค. 2569 instead of 12/25/2026) */
+    /* Thai Date Picker Overlay */
     .thai-date-wrap {
       position: relative;
       display: inline-flex;
@@ -675,6 +699,39 @@
       line-height: 1.4;
     }
 
+    /* Direct Google Sheet Link Badge */
+    .sheet-link-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 9px;
+      background: rgba(16, 185, 129, 0.09);
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      font-size: 11px;
+    }
+
+    .sheet-link-bar.is-fallback {
+      background: rgba(148, 163, 184, 0.08);
+      border-color: rgba(148, 163, 184, 0.24);
+    }
+
+    .sheet-link-a {
+      color: #6ee7b7;
+      font-weight: 700;
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .sheet-link-a:hover {
+      text-decoration: underline;
+    }
+
     .time-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -787,7 +844,7 @@
 
     .modal-box {
       width: 100%;
-      max-width: 480px;
+      max-width: 500px;
       max-height: 90dvh;
       overflow-y: auto;
       background: var(--bg1);
@@ -835,9 +892,9 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 10.5px;
       color: #a7f3d0;
-      max-height: 170px;
+      max-height: 150px;
       overflow: auto;
-      white-space: pre;
+      white-space: pre-wrap;
       margin: 0;
     }
 
@@ -890,7 +947,7 @@
       }
       .sheet {
         order: 1;
-        width: 390px;
+        width: 400px;
         height: 100% !important;
         border-top: none;
         border-right: 1px solid var(--bg3);
@@ -909,7 +966,7 @@
 
     @media (min-width: 1280px) {
       .sheet {
-        width: 430px;
+        width: 440px;
       }
     }
   </style>
@@ -923,10 +980,15 @@
           <div class="brand-icon">⚡</div>
           <span>MEERANG</span>
         </div>
-        <button type="button" class="gs-pill" onclick="openGSheetModal()">
-          <span id="gs-dot" class="gs-dot"></span>
-          <span id="gs-pill-text">Google Sheet</span>
-        </button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="gs-pill" title="ดึงทริปและลิงก์ Google Maps (คอลัมน์ K) จาก Google Sheet ทันที" onclick="syncDownloadGSheet()">
+            <span>📥 ดึงลิงก์ Sheet</span>
+          </button>
+          <button type="button" class="gs-pill" onclick="openGSheetModal()">
+            <span id="gs-dot" class="gs-dot"></span>
+            <span id="gs-pill-text">Google Sheet</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -979,16 +1041,22 @@
             <button type="button" id="btn-toggle-tools" class="btn" style="border-color:rgba(245,158,11,0.5);color:#fcd34d;" onclick="toggleTripTools()">⚙️ ตั้งค่า ▾</button>
           </div>
 
+          <!-- แถบสถานะกำลังสกัดพิกัดหมุดจากลิงก์ใน Google Sheet -->
+          <div id="link-resolve-status" class="sync-progress-bar hidden">
+            <span id="link-resolve-text">📍 กำลังสกัดพิกัดหมุดจากลิงก์ Google Maps ใน Sheet...</span>
+          </div>
+
           <!-- Hidden Collapsible Settings Drawer -->
           <div id="trip-tools-drawer" class="tools-drawer hidden">
             <div class="tools-grid">
-              <button type="button" class="btn btn-sm btn-em" onclick="openNewTripModal()">+ ทริปใหม่</button>
+              <button type="button" class="btn btn-sm btn-blue" onclick="syncDownloadGSheet()">📥 ดึงทริป & ลิงก์จาก Sheet</button>
+              <button type="button" class="btn btn-sm btn-amber" onclick="syncUploadGSheet()">☁️ อัปโหลดขึ้น Sheet</button>
+              <button type="button" class="btn btn-sm btn-em" onclick="forceResolveAllSheetLinks()">📍 ซิงค์พิกัดหมุดจริงทั้งหมด</button>
+              <button type="button" class="btn btn-sm" onclick="openNewTripModal()">+ ทริปใหม่</button>
               <button type="button" class="btn btn-sm" onclick="openRenameTripModal()">✏️ แก้ชื่อทริป</button>
               <button type="button" class="btn btn-sm" onclick="openManageDaysModal()">📅 จัดการวันเดินทาง</button>
               <button type="button" class="btn btn-sm" onclick="openMoveTripModal()">📂 ย้ายทริปเข้าวันเดินทาง</button>
-              <button type="button" class="btn btn-sm btn-amber" onclick="syncUploadGSheet()">☁️ อัปโหลดขึ้น Sheet</button>
-              <button type="button" class="btn btn-sm btn-blue" onclick="syncDownloadGSheet()">📥 ดึงจาก Sheet</button>
-              <button type="button" class="btn btn-sm btn-red" style="grid-column:1/-1;" onclick="openDeleteTripModal()">🗑️ ลบทริปปัจจุบัน</button>
+              <button type="button" class="btn btn-sm btn-red" onclick="openDeleteTripModal()">🗑️ ลบทริปปัจจุบัน</button>
             </div>
             <div class="voice-row">
               <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;cursor:pointer;">
@@ -1008,7 +1076,7 @@
           <!-- Map Zoom & Navigate All Day -->
           <div class="action-row">
             <button type="button" class="btn" onclick="fitMapToActiveStops()">🗺️ ซูมเส้นทางบนแผนที่</button>
-            <button type="button" class="btn btn-amber" onclick="navigateActiveDay()">🚀 นำทางทั้งวัน</button>
+            <button type="button" class="btn btn-amber" onclick="navigateActiveDay()">🚀 นำทางทั้งวัน (ลิงก์ Sheet)</button>
           </div>
 
           <!-- Hierarchical Days & Stops List -->
@@ -1023,7 +1091,7 @@
     </main>
   </div>
 
-  <!-- MODAL: Add / Edit Stop (No Lat/Lng fields) -->
+  <!-- MODAL: Add / Edit Stop -->
   <div id="modal-stop" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-head">
@@ -1045,7 +1113,7 @@
       </div>
       <div class="field">
         <label>ชื่อสถานที่ *</label>
-        <input id="st-name" type="text" class="inp" placeholder="เช่น หาดแหลมเจริญ จ.ระยอง">
+        <input id="st-name" type="text" class="inp" placeholder="เช่น จุดชมวิวทะเลหมอก & สถานีเกษตรหลวงอ่างขาง">
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div class="field">
@@ -1069,8 +1137,15 @@
         <input id="st-cost" type="number" min="0" step="1" class="inp" value="0">
       </div>
       <div class="field">
-        <label>ลิงก์ Google Maps (วางลิงก์แชร์ https://maps.app.goo.gl/... ได้เลย)</label>
+        <label>🔗 ลิงก์ Google Maps (ซิงค์ตรงกับคอลัมน์ K ใน Google Sheet)</label>
         <input id="st-link" type="text" class="inp" placeholder="https://maps.app.goo.gl/...">
+      </div>
+      <div class="field">
+        <label>📍 พิกัดหมุดจริงสำหรับนำทางรวมหลายจุด (แกะจากลิงก์ด้านบน หรือระบุ lat, lng เองได้)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="st-coords-preview" type="text" class="inp" placeholder="เช่น 19.904512, 99.041234 (เว้นว่างให้ระบบแกะอัตโนมัติ)">
+          <button type="button" class="btn btn-sm btn-blue" onclick="previewResolveLinkInModal()">🔄 แกะพิกัด</button>
+        </div>
       </div>
       <div class="field">
         <label>หมายเหตุ</label>
@@ -1096,10 +1171,10 @@
 
   <!-- MODAL: Google Sheets Database -->
   <div id="modal-gsheet" class="modal-backdrop hidden">
-    <div class="modal-box" style="max-width:540px;">
+    <div class="modal-box" style="max-width:560px;">
       <div class="modal-head">
         <div>
-          <div class="modal-title">📊 Google Sheets Database</div>
+          <div class="modal-title">📊 Google Sheets Database (ใช้ลิงก์คอลัมน์ K โดยตรง)</div>
           <div id="gs-status-sub" style="font-size:11px;color:var(--muted);margin-top:2px;">ยังไม่ได้เชื่อมต่อ</div>
         </div>
         <button type="button" class="btn btn-sm" onclick="closeModal('modal-gsheet')">✕ ปิด</button>
@@ -1110,9 +1185,14 @@
         <input id="gs-url-inp" type="text" class="inp" placeholder="https://script.google.com/macros/s/.../exec">
       </div>
 
+      <div class="field">
+        <label>2. ลิงก์ไฟล์ Google Sheet (ทางเลือกเสริม: วางลิงก์หน้าตารางที่แชร์อ่านได้ เพื่อดึงคอลัมน์ K ตรงได้เช่นกัน)</label>
+        <input id="gs-sheet-url-inp" type="text" class="inp" placeholder="https://docs.google.com/spreadsheets/d/.../edit (ไม่บังคับ)">
+      </div>
+
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;">
         <div class="field">
-          <label>2. รหัสทริป / ชื่อผู้ใช้ (Sync ข้ามเครื่อง)</label>
+          <label>3. รหัสทริป / User_Key (คอลัมน์ A)</label>
           <input id="gs-key-inp" type="text" class="inp" value="meerang69">
         </div>
         <label style="display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:10px;background:var(--bg0);border:1px solid var(--bg3);font-size:12px;font-weight:700;cursor:pointer;height:36px;">
@@ -1124,18 +1204,12 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
         <button type="button" class="btn btn-em" onclick="saveAndTestGSheet()">💾 บันทึก & ทดสอบเชื่อมต่อ</button>
         <button type="button" class="btn" onclick="disconnectGSheet()">ตัดการเชื่อมต่อ</button>
+        <button type="button" class="btn btn-blue" onclick="syncDownloadGSheet()">📥 ดึงทริป & ลิงก์จาก Sheet</button>
         <button type="button" class="btn btn-amber" onclick="syncUploadGSheet()">☁️ อัปโหลดทริปขึ้น Sheet</button>
-        <button type="button" class="btn btn-blue" onclick="syncDownloadGSheet()">📥 ดึงทริปจาก Sheet</button>
       </div>
 
       <div style="border-top:1px solid var(--bg3);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span style="font-size:12px;font-weight:800;color:#fcd34d;">🛠️ โค้ด Google Apps Script (12 คอลัมน์: Col E = วันที่)</span>
-          <button type="button" class="btn btn-sm btn-em" onclick="copyGasCode()">📋 คัดลอกโค้ด</button>
-        </div>
-        <div style="font-size:11px;color:var(--muted);line-height:1.45;">
-          นำโค้ดนี้ไปวางใน Google Sheets ➔ ส่วนขยาย (Extensions) ➔ Apps Script ➔ กดบันทึก ➔ Deploy ➔ จัดการการทำให้ใช้งานได้ ➔ แก้ไขเป็น <b>รุ่นใหม่ (New version)</b> ➔ Deploy
-        </div>
+        <div style="font-size:12px;font-weight:800;color:#fcd34d;">🛠️ วิธีอัปเดต Google Apps Script (ชุดที่ 2: Code.gs) ให้พิกัดตรง 100%</div>
         <pre id="gas-code-preview" class="code-pre"></pre>
       </div>
     </div>
@@ -1149,115 +1223,12 @@
   (function() {
     'use strict';
 
-    // ============================================================================
-    // 1. GOOGLE APPS SCRIPT TEMPLATE (Clean array join so HTML parser never breaks)
-    // ============================================================================
-    const RAW_GAS_SOURCE = [
-      '/**',
-      ' * MEERANG - Google Sheets Cloud Database (12 Columns: Column E = วันที่)',
-      ' */',
-      'var TH_MONTHS_ = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];',
-      'function onOpen() {',
-      '  try {',
-      '    SpreadsheetApp.getUi().createMenu("⚡ MEERANG")',
-      '      .addItem("💾 ซิงค์การแก้ไขจากตาราง Trip_Stops_View เข้าแอป", "menuSaveViewToDb")',
-      '      .addItem("📍 อัปเดตพิกัดจากลิงก์ Google Maps ทั้งหมด", "menuForceResolveAllLinks")',
-      '      .addToUi();',
-      '  } catch (e) {}',
-      '}',
-      'function formatSheetTimestamp_(val) {',
-      '  if (val instanceof Date && !isNaN(val.getTime())) return Utilities.formatDate(val, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
-      '  return String(val || "");',
-      '}',
-      'function formatDayDateForSheet_(tr, dayKey) {',
-      '  var dObj = (tr && tr.days && tr.days[dayKey]) ? tr.days[dayKey] : null;',
-      '  if (dObj && dObj.dateIso) {',
-      '    var p = String(dObj.dateIso).split("-");',
-      '    if (p.length === 3) {',
-      '      var y = parseInt(p[0], 10), m = parseInt(p[1], 10), d = parseInt(p[2], 10);',
-      '      if (!isNaN(y) && m >= 1 && m <= 12) return d + " " + TH_MONTHS_[m - 1] + " " + (y > 2400 ? y : y + 543);',
-      '    }',
-      '  }',
-      '  var rawTxt = dObj ? String(dObj.title || dObj.short || "") : "";',
-      '  var thMatch = rawTxt.match(/(\\d{1,2})\\s*(ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)\\s*(\\d{2,4})/);',
-      '  if (thMatch) {',
-      '    var yr = parseInt(thMatch[3], 10); if (yr < 100) yr += 2500; else if (yr < 2400) yr += 543;',
-      '    return parseInt(thMatch[1], 10) + " " + thMatch[2] + " " + yr;',
-      '  }',
-      '  return dObj ? String(dObj.short || "") : "";',
-      '}',
-      'function parseSheetDateCell_(val) {',
-      '  if (val === null || val === undefined || val === "") return null;',
-      '  var y, m, d;',
-      '  if (val instanceof Date && !isNaN(val.getTime())) {',
-      '    y = val.getFullYear(); if (y > 2400) y -= 543; m = val.getMonth() + 1; d = val.getDate();',
-      '  } else {',
-      '    var s = String(val).trim(); if (!s) return null;',
-      '    var isoM = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);',
-      '    var thM = s.match(/(\\d{1,2})\\s*(ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.)\\s*(\\d{2,4})/);',
-      '    var slM = s.match(/^(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{2,4})$/);',
-      '    if (isoM) { y = parseInt(isoM[1],10); if (y>2400) y-=543; m = parseInt(isoM[2],10); d = parseInt(isoM[3],10); }',
-      '    else if (thM) { d = parseInt(thM[1],10); m = TH_MONTHS_.indexOf(thM[2])+1; var by = parseInt(thM[3],10); if (by<100) by+=2500; y = by>2400 ? by-543 : by; }',
-      '    else if (slM) { d = parseInt(slM[1],10); m = parseInt(slM[2],10); var sy = parseInt(slM[3],10); if (sy<100) sy+=2500; y = sy>2400 ? sy-543 : sy; }',
-      '  }',
-      '  if (!y || !m || !d || m < 1 || m > 12) return null;',
-      '  var iso = y + "-" + (m<10?"0"+m:m) + "-" + (d<10?"0"+d:d);',
-      '  return { iso: iso, fullThai: d + " " + TH_MONTHS_[m-1] + " " + (y+543), shortThai: d + " " + TH_MONTHS_[m-1] + " " + ((y+543)%100) };',
-      '}',
-      'function doGet(e) {',
-      '  try {',
-      '    var params = (e && e.parameter) ? e.parameter : {};',
-      '    var action = String(params.action || "ping").trim(), userKey = String(params.userKey || "meerang69").trim();',
-      '    if (action === "ping") return createJsonResponse({ ok: true, msg: "เชื่อมต่อ MEERANG Google Sheets Database สำเร็จ!" });',
-      '    if (action === "resolveUrl") {',
-      '      var resolved = resolveGoogleMapsLocation(String(params.url || "").trim(), String(params.name || "").trim());',
-      '      return createJsonResponse({ ok: true, found: Boolean(resolved), result: resolved || null });',
-      '    }',
-      '    if (action === "load") {',
-      '      var ss = SpreadsheetApp.getActiveSpreadsheet(), dbSheet = ss.getSheetByName("Trips_DB");',
-      '      if (!dbSheet) return createJsonResponse({ ok: true, found: false });',
-      '      var rows = dbSheet.getDataRange().getValues();',
-      '      for (var i = 1; i < rows.length; i++) {',
-      '        if (String(rows[i][0]).trim() === userKey) {',
-      '          var tripsData = [], gearData = [], updatedStr = formatSheetTimestamp_(rows[i][1]);',
-      '          try { tripsData = JSON.parse(rows[i][4] || "[]"); } catch (e1) {}',
-      '          try { gearData = JSON.parse(rows[i][5] || "[]"); } catch (e2) {}',
-      '          if (mergeViewSheetEditsIntoTrips_(ss, userKey, tripsData)) {',
-      '            updatedStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
-      '            dbSheet.getRange(i + 1, 2).setValue(updatedStr); dbSheet.getRange(i + 1, 5).setValue(JSON.stringify(tripsData));',
-      '          }',
-      '          return createJsonResponse({ ok: true, found: true, updatedAt: updatedStr, activeTripId: String(rows[i][2] || ""), trips: tripsData, gearList: gearData });',
-      '        }',
-      '      }',
-      '      return createJsonResponse({ ok: true, found: false });',
-      '    }',
-      '    return createJsonResponse({ ok: false, error: "Unknown action: " + action });',
-      '  } catch (err) { return createJsonResponse({ ok: false, error: String(err) }); }',
-      '}',
-      'function doPost(e) {',
-      '  var lock = LockService.getScriptLock();',
-      '  try {',
-      '    lock.waitLock(10000);',
-      '    var body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");',
-      '    var userKey = String(body.userKey || "meerang69").trim() || "meerang69", activeTripId = String(body.activeTripId || "");',
-      '    var trips = Array.isArray(body.trips) ? body.trips : [], gearList = Array.isArray(body.gearList) ? body.gearList : [];',
-      '    var nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");',
-      '    var ss = SpreadsheetApp.getActiveSpreadsheet(), dbSheet = ss.getSheetByName("Trips_DB");',
-      '    if (!dbSheet) {',
-      '      dbSheet = ss.insertSheet("Trips_DB");',
-      '      var dbHeaders = ["User_Key", "Updated_At", "Active_Trip_ID", "Total_Trips", "Trips_JSON", "Gear_JSON"];',
-      '      dbSheet.appendRow(dbHeaders); dbSheet.getRange(1, 1, 1, dbHeaders.length).setFontWeight("bold").setBackground("#10b981").setFontColor("#ffffff"); dbSheet.setFrozenRows(1);',
-      '    }',
-      '    var rows = dbSheet.getDataRange().getValues(), targetRow = -1;',
-      '    for (var i = 1; i < rows.length; i++) { if (String(rows[i][0]).trim() === userKey) { targetRow = i + 1; break; } }',
-      '    var record = [userKey, nowStr, activeTripId, trips.length, JSON.stringify(trips), JSON.stringify(gearList)];',
-      '    if (targetRow > 0) dbSheet.getRange(targetRow, 1, 1, record.length).setValues([record]); else dbSheet.appendRow(record);',
-      '    updateReadableStopsSheet(ss, userKey, trips, nowStr);',
-      '    return createJsonResponse({ ok: true, savedAt: nowStr, userKey: userKey, tripCount: trips.length });',
-      '  } catch (err) { return createJsonResponse({ ok: false, error: String(err) }); }',
-      '  finally { try { lock.releaseLock(); } catch (re) {} }',
-      '}',
-      'function createJsonResponse(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }'
+    const GAS_SETUP_GUIDE = [
+      '1. เปิดแท็บไฟล์ "ชุดที่ 2 - Google Apps Script (Code.gs)" แล้วคัดลอกโค้ดทั้งหมด',
+      '2. เปิดไฟล์ Google Sheets -> ส่วนขยาย (Extensions) -> Apps Script -> วางทับโค้ดเดิม -> กดบันทึก (Ctrl+S)',
+      '3. กดปุ่ม "ทำให้ใช้งานได้" (Deploy) -> "จัดการการทำให้ใช้งานได้" (Manage deployments)',
+      '4. กดไอคอนแก้ไข (รูปดินสอ) -> เลือกรุ่นเป็น "รุ่นใหม่ (New version)" -> กด Deploy',
+      '5. กลับมาที่หน้านี้แล้วกดปุ่ม "📥 ดึงลิงก์ Sheet" ด้านบน ระบบจะสกัดพิกัดหมุดจริง (v4_exact_pin) ให้ครบทุกจุด'
     ].join('\n');
 
     // ============================================================================
@@ -1315,9 +1286,10 @@
             stay: 0,
             cost: 0,
             note: 'ออกเดินทางจากกรุงเทพฯ มุ่งหน้ามอเตอร์เวย์สาย 7 ไป จ.ระยอง',
-            pid: 'https://www.google.com/maps/search/?api=1&query=%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%99%E0%B8%84%E0%B8%A3',
+            pid: 'https://www.google.com/maps/search/?api=1&query=13.7563,100.5018',
             lat: 13.7563,
-            lng: 100.5018
+            lng: 100.5018,
+            _exactPin: true
           },
           {
             id: 's2',
@@ -1327,9 +1299,10 @@
             stay: 25,
             cost: 0,
             note: 'แวะพักรถ เข้าห้องน้ำ ซื้อกาแฟและของว่างก่อนเดินทางต่อ',
-            pid: 'https://www.google.com/maps/search/?api=1&query=%E0%B8%88%E0%B8%B8%E0%B8%94%E0%B8%9E%E0%B8%B1%E0%B8%81%E0%B8%A3%E0%B8%96%E0%B8%A1%E0%B8%AD%E0%B9%80%E0%B8%95%E0%B8%AD%E0%B8%A3%E0%B9%8C%E0%B9%80%E0%B8%A7%E0%B8%A2%E0%B9%8C+%E0%B8%9A%E0%B8%B2%E0%B8%87%E0%B8%9B%E0%B8%B0%E0%B8%81%E0%B8%87',
+            pid: 'https://www.google.com/maps/search/?api=1&query=13.5245,100.9963',
             lat: 13.5245,
-            lng: 100.9963
+            lng: 100.9963,
+            _exactPin: true
           },
           {
             id: 's3',
@@ -1339,9 +1312,10 @@
             stay: 75,
             cost: 0,
             note: 'แวะคาเฟ่ริมทะเล ทานอาหารกลางวันและเดินเล่นชายหาด',
-            pid: 'https://www.google.com/maps/search/?api=1&query=%E0%B8%AB%E0%B8%B2%E0%B8%94%E0%B9%81%E0%B8%AB%E0%B8%A5%E0%B8%A1%E0%B9%80%E0%B8%88%E0%B8%A3%E0%B8%B4%E0%B8%8D+%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87',
+            pid: 'https://www.google.com/maps/search/?api=1&query=12.6606,101.2738',
             lat: 12.6606,
-            lng: 101.2738
+            lng: 101.2738,
+            _exactPin: true
           },
           {
             id: 's4',
@@ -1351,9 +1325,10 @@
             stay: 90,
             cost: 0,
             note: 'ชมวิวทะเลสะพานไม้ขาวและจุดกางเต็นท์ริมทะเล',
-            pid: 'https://www.google.com/maps/search/?api=1&query=%E0%B8%AD%E0%B8%B8%E0%B8%97%E0%B8%A2%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%AB%E0%B9%88%E0%B8%87%E0%B8%8A%E0%B8%B2%E0%B8%95%E0%B8%B4%E0%B9%80%E0%B8%82%E0%B8%B2%E0%B9%81%E0%B8%AB%E0%B8%A5%E0%B8%A1%E0%B8%AB%E0%B8%8D%E0%B9%89%E0%B8%B2+%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87',
+            pid: 'https://www.google.com/maps/search/?api=1&query=12.5877,101.4126',
             lat: 12.5877,
-            lng: 101.4126
+            lng: 101.4126,
+            _exactPin: true
           }
         ]
       };
@@ -1375,13 +1350,15 @@
     let showTripTools = false;
     let voiceAlertEnabled = true;
     let collapsedDays = {};
-    let legCache = {}; // key: "lat1,lng1|lat2,lng2" -> { km, mins }
-    let chunkRouteCache = {}; // cache เส้นทางถนนจริงแต่ละช่วงเพื่อความรวดเร็ว
-    let routeRenderSeq = 0; // ป้องกันเส้นทางเก่าทับเส้นทางใหม่ขณะโหลด
+    let legCache = {};
+    let chunkRouteCache = {};
+    let routeRenderSeq = 0;
+    let isResolvingBatch = false;
+    let warnedOldGasVersion = false;
 
-    // Default autoSync = false (Unchecked as requested)
     let gsheetCfg = {
       url: '',
+      sheetUrl: '',
       userKey: 'meerang69',
       autoSync: false,
       lastSync: ''
@@ -1417,7 +1394,7 @@
         const rawGs = localStorage.getItem(GS_KEY);
         if (rawGs) {
           const parsedGs = JSON.parse(rawGs);
-          gsheetCfg = Object.assign({ url: '', userKey: 'meerang69', autoSync: false, lastSync: '' }, parsedGs);
+          gsheetCfg = Object.assign({ url: '', sheetUrl: '', userKey: 'meerang69', autoSync: false, lastSync: '' }, parsedGs);
         }
       } catch (e) {}
 
@@ -1428,7 +1405,6 @@
       if (!Array.isArray(tr.stops)) tr.stops = [];
       const stopDaySet = new Set(tr.stops.map(s => String((s && s.day) || '').trim()).filter(Boolean));
 
-      // ซ่อมโครงสร้าง tr.days กรณีข้อมูลเก่าจาก Sheet เก็บเป็น Array หรือมีคีย์ตัวเลข 0,1,2... ค้างอยู่
       const cleanDays = {};
       if (Array.isArray(tr.days)) {
         tr.days.forEach((item, idx) => {
@@ -1464,10 +1440,26 @@
       tr.stops.forEach((st, idx) => {
         if (!st.id) st.id = 'st_' + Date.now() + '_' + idx;
         st.day = String(st.day || cleanOrder[0] || 'D1').trim();
+
+        const rawSheetLink = String(st.sheetLink || st.mapUrl || st.link || st.pid || '').trim();
+        if (rawSheetLink) {
+          st.pid = rawSheetLink;
+          if (isUserDirectSheetMapsLink(rawSheetLink)) {
+            st.sheetLink = rawSheetLink;
+          }
+          const inlineCoords = extractCoordsFromUrlClient(rawSheetLink);
+          if (inlineCoords && !st._manualCoords) {
+            st.lat = inlineCoords.lat;
+            st.lng = inlineCoords.lng;
+            st._exactPin = true;
+            st._exactPinV4 = rawSheetLink;
+            st._resolvedFromUrl = rawSheetLink;
+          }
+        }
+
         if (!tr.days[st.day]) {
           tr.days[st.day] = { short: st.day, dateIso: '', dateText: '', title: st.day, start: '08:00' };
         }
-        // หากจุดแวะมีวันที่ (dateText) จาก Google Sheet ให้ดึงมาใส่บนหัววันเดินทางด้วย เช่น D1-25 ธ.ค. 2569
         if (st.dateText && !tr.days[st.day].dateText) {
           tr.days[st.day].dateText = st.dateText;
           const iso = inferIsoFromThaiText(st.dateText);
@@ -1521,7 +1513,7 @@
     }
 
     // ============================================================================
-    // 4. DATE, TIME & URL HELPERS
+    // 4. DIRECT GOOGLE SHEET MAPS LINK & COORDINATE HELPERS
     // ============================================================================
     function escHtml(str) {
       return String(str == null ? '' : str)
@@ -1538,7 +1530,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3100);
     }
 
     function isoToThaiFull(iso) {
@@ -1606,6 +1598,30 @@
         !isNaN(st.lat) && !isNaN(st.lng) && !(st.lat === 0 && st.lng === 0);
     }
 
+    function extractCoordsFromUrlClient(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s) return null;
+      const exactPin = s.match(/!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      if (exactPin) return { lat: parseFloat(exactPin[1]), lng: parseFloat(exactPin[2]) };
+
+      const all3d = [...s.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)];
+      if (all3d.length > 0) {
+        const last = all3d[all3d.length - 1];
+        return { lat: parseFloat(last[1]), lng: parseFloat(last[2]) };
+      }
+
+      if (!/query_place_id=|destination_place_id=/i.test(s)) {
+        const qMatch = s.match(/(?:[?&](?:q|query|ll|destination|center)=|\/maps\/(?:search|place|dir)\/)(-?\d+\.\d+)(?:,|%2C|\s|\+)+(-?\d+\.\d+)/i);
+        if (qMatch) return { lat: parseFloat(qMatch[1]), lng: parseFloat(qMatch[2]) };
+      }
+
+      if (!/0x[0-9a-f]+:0x[0-9a-f]+/i.test(s)) {
+        const atMatch = s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+        if (atMatch) return { lat: parseFloat(atMatch[1]), lng: parseFloat(atMatch[2]) };
+      }
+      return null;
+    }
+
     function haversineKm(lat1, lng1, lat2, lng2) {
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -1640,34 +1656,61 @@
 
     function isDirectGoogleMapsUrl(raw) {
       const s = String(raw || '').trim();
-      return /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps)/i.test(s) &&
+      return /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps|(?:www\.|maps\.)?google\.[a-z.]+\/maps)/i.test(s) &&
         !/place_id:/i.test(s);
     }
 
-    // Mobile-safe Google Maps Pin/Navigation URL (never triggers place_id: No results found)
-    function buildMobileSafePinUrl(st) {
-      const raw = String((st && st.pid) || '').trim();
-      if (isDirectGoogleMapsUrl(raw)) return raw;
-      const pid = extractCleanPlaceId(raw);
+    function isUserDirectSheetMapsLink(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return false;
+      if (/^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps)/i.test(s)) return true;
+      if (isDirectGoogleMapsUrl(s) && !/\/maps\/search\/\?api=1&query=/i.test(s)) return true;
+      return false;
+    }
+
+    function formatShortLinkLabel(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      const clean = s.replace(/^https?:\/\/(www\.)?/i, '');
+      return clean.length > 42 ? clean.slice(0, 39) + '...' : clean;
+    }
+
+    function buildDirectStopMapsUrl(st) {
+      const sheetRaw = String((st && (st.sheetLink || st.pid)) || '').trim();
+      if (/^https?:\/\//i.test(sheetRaw) && !/place_id:/i.test(sheetRaw)) {
+        return sheetRaw;
+      }
+      const pid = extractCleanPlaceId(sheetRaw) || String((st && st._resolvedPid) || '').trim();
       const qName = String((st && (st._gmapName || st.name)) || '').trim();
       if (pid) {
         return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(qName || 'Thailand')}&query_place_id=${encodeURIComponent(pid)}`;
       }
-      if (qName) {
-        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(qName)}`;
-      }
       if (hasValidCoords(st)) {
         return `https://www.google.com/maps/search/?api=1&query=${st.lat},${st.lng}`;
+      }
+      if (qName) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(qName)}`;
       }
       return 'https://www.google.com/maps';
     }
 
     function stopToDirParam(st) {
-      if (st && st._exactPin && hasValidCoords(st)) return `${st.lat},${st.lng}`;
-      const nm = String((st && (st._gmapName || st.name)) || '').trim();
-      if (nm) return nm;
-      if (hasValidCoords(st)) return `${st.lat},${st.lng}`;
-      return 'Thailand';
+      const link = String((st && (st.sheetLink || st.pid)) || '').trim();
+      const isSheetShort = isUserDirectSheetMapsLink(link);
+      if (hasValidCoords(st) && (st._exactPinV4 === link || st._manualCoords || !isSheetShort)) {
+        return `${st.lat.toFixed(6)},${st.lng.toFixed(6)}`;
+      }
+      if (st && st._gmapName) {
+        return String(st._gmapName).trim();
+      }
+      if (hasValidCoords(st)) {
+        return `${st.lat.toFixed(6)},${st.lng.toFixed(6)}`;
+      }
+      const cleaned = String((st && st.name) || '')
+        .replace(/\s*\+\s*อาหารเช้า.*$/i, '')
+        .replace(/\([^)]*\)/g, '')
+        .trim();
+      return cleaned || 'Thailand';
     }
 
     function buildLegDirUrl(fromSt, toSt) {
@@ -1788,8 +1831,8 @@
         if (b) b.classList.toggle('active', m === mode);
       });
       if (mode === 'map') panel.style.height = '13dvh';
-      else if (mode === 'mid') panel.style.height = '38dvh';
-      else panel.style.height = '76dvh';
+      else if (mode === 'mid') panel.style.height = '40dvh';
+      else panel.style.height = '78dvh';
       if (map) setTimeout(() => map.invalidateSize(), 240);
     };
 
@@ -1807,7 +1850,6 @@
     async function fetchRoadRouteForStops(validStops) {
       if (validStops.length < 2) return null;
 
-      // แบ่งช่วงละไม่เกิน 15 จุด (เชื่อมจุดรอยต่อให้ต่อเนื่อง) เพื่อรองรับทริปที่มี 34 จุดหรือมากกว่าได้ไม่ติดลิมิต
       const CHUNK_SIZE = 15;
       const chunks = [];
       for (let i = 0; i < validStops.length - 1; i += (CHUNK_SIZE - 1)) {
@@ -1862,7 +1904,6 @@
           }
         } catch (e) {}
 
-        // กรณีช่วงใดดึงถนนไม่สำเร็จ ให้เชื่อมต่อด้วยพิกัดตรงเฉพาะช่วงนั้นเพื่อไม่ให้เส้นขาด
         chunk.forEach((x, idx) => {
           if (allCoords.length === 0 || idx > 0) allCoords.push([x.st.lat, x.st.lng]);
         });
@@ -1889,13 +1930,17 @@
           iconSize: [28, 28],
           iconAnchor: [14, 14]
         });
-        const navUrl = buildMobileSafePinUrl(st);
+        const navUrl = buildDirectStopMapsUrl(st);
+        const isSheetLink = isUserDirectSheetMapsLink(st.sheetLink || st.pid);
         const mk = L.marker([st.lat, st.lng], { icon }).addTo(markerLayer);
         mk.bindPopup(`
-          <div style="min-width:170px;font-family:'Noto Sans Thai',sans-serif;">
-            <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:4px;">#${idx + 1} ${escHtml(st.name)}</div>
+          <div style="min-width:185px;font-family:'Noto Sans Thai',sans-serif;">
+            <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:3px;">#${idx + 1} ${escHtml(st.name)}</div>
+            <div style="font-size:10.5px;color:#64748b;margin-bottom:5px;">📍 ${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}</div>
             ${st.note ? `<div style="font-size:11px;color:#475569;margin-bottom:6px;">${escHtml(st.note)}</div>` : ''}
-            <a href="${escHtml(navUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:5px 10px;border-radius:8px;background:#10b981;color:#fff;font-weight:700;font-size:11.5px;text-decoration:none;">🚀 นำทาง</a>
+            <a href="${escHtml(navUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:5px 10px;border-radius:8px;background:#10b981;color:#fff;font-weight:700;font-size:11.5px;text-decoration:none;">
+              ${isSheetLink ? '🚀 เปิดลิงก์ Google Maps (Sheet)' : '🚀 นำทาง Google Maps'}
+            </a>
           </div>
         `);
         bounds.push([st.lat, st.lng]);
@@ -1907,7 +1952,6 @@
       }
 
       if (showRoute && validStops.length >= 2) {
-        // แสดงเส้นประชั่วคราวระหว่างกำลังดึงเส้นทางถนนจริง
         const fallbackLine = L.polyline(bounds, {
           color: '#3b82f6',
           weight: 4,
@@ -1916,11 +1960,10 @@
         }).addTo(routeLayer);
 
         const roadCoords = await fetchRoadRouteForStops(validStops);
-        if (mySeq !== routeRenderSeq) return; // มีการสั่งวาดใหม่แทรกเข้ามาแล้ว
+        if (mySeq !== routeRenderSeq) return;
 
         if (roadCoords && roadCoords.length > 1) {
           routeLayer.removeLayer(fallbackLine);
-          // วาดเส้นถนนจริงสไตล์ Google Maps (เส้นขอบน้ำเงินเข้ม + เส้นในสีฟ้า Google)
           L.polyline(roadCoords, {
             color: '#1d4ed8',
             weight: 8,
@@ -2003,7 +2046,6 @@
         activeDayFilter = 'ALL';
       }
 
-      // Render Day Filter Chips
       const chipsEl = document.getElementById('day-chips');
       let chipsHtml = `<button type="button" class="dchip ${activeDayFilter === 'ALL' ? 'active' : ''}" onclick="setDayFilter('ALL')">ทุกวัน (${dayOrder.length} วัน)</button>`;
       dayOrder.forEach(dk => {
@@ -2091,7 +2133,7 @@
             const leg = m.legFromPrev;
             const legUrl = buildLegDirUrl(leg.fromStop, st);
             html += `<div class="leg-bar">
-              <span>🚗 ${leg.km} กม. (~${formatDurationThai(leg.mins)} Google Maps)</span>
+              <span>🚗 ${leg.km} กม. (~${formatDurationThai(leg.mins)})</span>
               <a href="${escHtml(legUrl)}" target="_blank" rel="noopener" style="color:#60a5fa;font-weight:700;text-decoration:none;">🛣️ เส้นทาง ↗</a>
             </div>`;
           }
@@ -2100,7 +2142,10 @@
           const arrTitle = isHomeStart ? '🟢 จุดออกเดินทาง' : '🟢 เวลาถึง (Auto)';
           const stayTitle = m.overnight ? '🌙 พักค้างคืน' : `🟡 เวลาเที่ยว (${formatDurationThai(m.stayMins)})`;
           const depTitle = m.overnight ? '🚀 เช็กเอาต์พรุ่งนี้' : '🚀 เวลาออก (Auto)';
-          const navUrl = buildMobileSafePinUrl(st);
+
+          const navUrl = buildDirectStopMapsUrl(st);
+          const rawLinkVal = String(st.sheetLink || st.pid || '').trim();
+          const hasDirectSheetUrl = isUserDirectSheetMapsLink(rawLinkVal);
           const nextStop = dayStops[posInDay + 1] ? dayStops[posInDay + 1].st : null;
 
           const dayOptions = dayOrder.map(odk => {
@@ -2127,6 +2172,15 @@
               <div class="stop-name">${escHtml(st.name)}</div>
               ${st.note ? `<div class="stop-note">${escHtml(st.note)}</div>` : ''}
               ${Number(st.cost) > 0 ? `<div style="margin-top:4px;font-size:11.5px;font-weight:700;color:#fcd34d;">💰 ${Number(st.cost).toLocaleString('th-TH')} บาท</div>` : ''}
+            </div>
+
+            <div class="sheet-link-bar ${hasDirectSheetUrl ? '' : 'is-fallback'}">
+              <a href="${escHtml(navUrl)}" target="_blank" rel="noopener" class="sheet-link-a" title="${escHtml(navUrl)}">
+                ${hasDirectSheetUrl ? '🔗 ลิงก์ Sheet: ' + escHtml(formatShortLinkLabel(navUrl)) : '📍 ลิงก์ค้นหาพิกัดบน Google Maps'}
+              </a>
+              <span style="font-size:10px;color:${hasValidCoords(st) && (st._exactPinV4 === rawLinkVal || st._manualCoords || !hasDirectSheetUrl) ? '#6ee7b7' : '#fcd34d'};flex-shrink:0;">
+                ${hasValidCoords(st) ? `${st.lat.toFixed(4)},${st.lng.toFixed(4)}` : '⏳ รอซิงค์หมุด'}
+              </span>
             </div>
 
             <div class="time-grid">
@@ -2156,7 +2210,9 @@
                 <button type="button" class="preset-btn" onclick="updateStopStay(${idx}, 90)">1.5ชม.</button>
                 <button type="button" class="preset-btn" onclick="updateStopStay(${idx}, 120)">2ชม.</button>
               </div>
-              <a href="${escHtml(navUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-em" style="text-decoration:none;">🚀 นำทาง</a>
+              <a href="${escHtml(navUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-em" style="text-decoration:none;">
+                ${hasDirectSheetUrl ? '🚀 นำทาง (ลิงก์ Sheet)' : '🚀 นำทาง'}
+              </a>
             </div>
 
             ${nextStop && voiceAlertEnabled ? `<div class="alert-strip">
@@ -2225,6 +2281,7 @@
       const temp = trip.stops[idx];
       trip.stops[idx] = trip.stops[targetIdx];
       trip.stops[targetIdx] = temp;
+      chunkRouteCache = {};
       saveData(true);
       renderTripPanel();
     };
@@ -2233,6 +2290,7 @@
       const trip = getActiveTrip();
       if (!trip.stops[idx] || !trip.days[newDay]) return;
       trip.stops[idx].day = newDay;
+      chunkRouteCache = {};
       saveData(true);
       renderTripPanel();
       showToast(`ย้ายจุดแวะไป ${formatDayCodeLabel(newDay, trip.days[newDay])} แล้ว`);
@@ -2243,12 +2301,12 @@
       const st = trip.stops[idx];
       if (!st) return;
       trip.stops.splice(idx, 1);
+      chunkRouteCache = {};
       saveData(true);
       renderTripPanel();
       showToast(`ลบ "${st.name}" ออกแล้ว`);
     };
 
-    // Add/Edit Stop Modal
     window.openStopModal = function(idx, presetDay) {
       const trip = getActiveTrip();
       const dayOrder = trip.dayOrder;
@@ -2266,7 +2324,8 @@
         document.getElementById('st-type').value = st.type || 'travel';
         document.getElementById('st-stay').value = Number(st.stay) || 0;
         document.getElementById('st-cost').value = Number(st.cost) || 0;
-        document.getElementById('st-link').value = st.pid || '';
+        document.getElementById('st-link').value = st.sheetLink || st.pid || '';
+        document.getElementById('st-coords-preview').value = hasValidCoords(st) ? `${st.lat.toFixed(6)}, ${st.lng.toFixed(6)}` : '';
         document.getElementById('st-note').value = st.note || '';
       } else {
         document.getElementById('stop-modal-title').textContent = '📍 เพิ่มจุดแวะใหม่';
@@ -2276,10 +2335,29 @@
         document.getElementById('st-stay').value = '60';
         document.getElementById('st-cost').value = '0';
         document.getElementById('st-link').value = '';
+        document.getElementById('st-coords-preview').value = '';
         document.getElementById('st-note').value = '';
       }
       syncStopModalDatePreview();
       document.getElementById('modal-stop').classList.remove('hidden');
+    };
+
+    window.previewResolveLinkInModal = async function() {
+      const link = document.getElementById('st-link').value.trim();
+      const name = document.getElementById('st-name').value.trim();
+      if (!link) {
+        showToast('กรุณาวางลิงก์ Google Maps ก่อน');
+        return;
+      }
+      showToast('📍 กำลังแกะพิกัดหมุดจริงจากลิงก์...');
+      const dummy = { pid: link, sheetLink: link, name };
+      const ok = await resolveStopCoordsInBackground(dummy, true);
+      if (ok && hasValidCoords(dummy)) {
+        document.getElementById('st-coords-preview').value = `${dummy.lat.toFixed(6)}, ${dummy.lng.toFixed(6)}`;
+        showToast(`✅ ได้พิกัดหมุดจริง: ${dummy.lat.toFixed(5)}, ${dummy.lng.toFixed(5)}`);
+      } else {
+        showToast('⚠️ แกะพิกัดไม่สำเร็จ กรุณาตรวจสอบว่า Deploy โค้ดชุดที่ 2 เป็นรุ่นใหม่ (New version) แล้ว');
+      }
     };
 
     window.syncStopModalDatePreview = function() {
@@ -2298,36 +2376,128 @@
       document.getElementById('st-date-thai-lbl').textContent = `${dk}-${isoToThaiFull(iso)}`;
     };
 
-    async function resolveStopCoordsInBackground(st) {
-      // 1. Try Apps Script resolveUrl if configured
-      if (gsheetCfg.url && st.pid) {
+    async function resolveStopCoordsInBackground(st, force) {
+      if (!st) return false;
+      const link = String(st.sheetLink || st.pid || '').trim();
+      const isDirectSheetLink = isUserDirectSheetMapsLink(link);
+
+      const inline = extractCoordsFromUrlClient(link);
+      if (inline) {
+        st.lat = inline.lat;
+        st.lng = inline.lng;
+        st._exactPin = true;
+        st._exactPinV4 = link;
+        st._resolvedFromUrl = link;
+        return true;
+      }
+
+      if (gsheetCfg.url && link) {
         try {
-          const u = `${gsheetCfg.url}?action=resolveUrl&url=${encodeURIComponent(st.pid)}&name=${encodeURIComponent(st.name || '')}`;
+          const u = `${gsheetCfg.url}?action=resolveUrl&url=${encodeURIComponent(link)}&name=${encodeURIComponent(st.name || '')}`;
           const r = await fetch(u);
           const j = await r.json();
+          if (j && j.ok && j.version !== 'v4_exact_pin' && !warnedOldGasVersion) {
+            warnedOldGasVersion = true;
+            showToast('⚠️ กรุณาอัปเดตโค้ดชุดที่ 2 (Code.gs) ใน Apps Script แล้วกด Deploy > รุ่นใหม่ (New version) เพื่อให้พิกัดตรง 100%');
+          }
           if (j && j.ok && j.found && j.result && typeof j.result.lat === 'number') {
             st.lat = j.result.lat;
             st.lng = j.result.lng;
             if (j.result.name) st._gmapName = j.result.name;
-            if (j.result.exactPin) st._exactPin = true;
+            if (j.result.placeId) st._resolvedPid = j.result.placeId;
+            st._exactPin = true;
+            st._exactPinV4 = link;
+            st._resolvedFromUrl = link;
             return true;
           }
         } catch (e) {}
       }
-      // 2. Fallback to Nominatim search by name
-      if (st.name) {
-        try {
-          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=th&q=${encodeURIComponent(st.name)}`);
-          const arr = await r.json();
-          if (Array.isArray(arr) && arr[0]) {
-            st.lat = parseFloat(arr[0].lat);
-            st.lng = parseFloat(arr[0].lon);
-            return true;
-          }
-        } catch (e) {}
+
+      if (isDirectSheetLink) {
+        return false;
+      }
+
+      if ((!hasValidCoords(st) || force) && st.name) {
+        const rawClean = String(st.name)
+          .replace(/\s*\+\s*อาหารเช้า.*$/i, '')
+          .replace(/\([^)]*\)/g, '')
+          .trim();
+        const candidates = [rawClean];
+        if (rawClean.includes('&')) {
+          rawClean.split('&').map(x => x.trim()).filter(Boolean).reverse().forEach(p => candidates.push(p));
+        }
+        for (let i = 0; i < candidates.length; i++) {
+          try {
+            const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=th&q=${encodeURIComponent(candidates[i])}`);
+            const arr = await r.json();
+            if (Array.isArray(arr) && arr[0]) {
+              st.lat = parseFloat(arr[0].lat);
+              st.lng = parseFloat(arr[0].lon);
+              return true;
+            }
+          } catch (e) {}
+        }
       }
       return false;
     }
+
+    async function resolveAllPendingSheetLinksInApp(forceAll) {
+      if (isResolvingBatch) return;
+      const pending = [];
+      trips.forEach(tr => {
+        (tr.stops || []).forEach(st => {
+          if (st._manualCoords && !forceAll) return;
+          const link = String(st.sheetLink || st.pid || '').trim();
+          const isDirect = isUserDirectSheetMapsLink(link);
+          if (forceAll && isDirect) {
+            st._manualCoords = false;
+            pending.push(st);
+          } else if (isDirect && (st._exactPinV4 !== link || !hasValidCoords(st))) {
+            pending.push(st);
+          } else if (!isDirect && !hasValidCoords(st) && st.name) {
+            pending.push(st);
+          }
+        });
+      });
+
+      if (!pending.length) {
+        if (forceAll) showToast('พิกัดหมุดจริงของลิงก์ Google Maps ทุกจุดเป็นข้อมูลล่าสุดแล้ว');
+        return;
+      }
+
+      isResolvingBatch = true;
+      const statusBox = document.getElementById('link-resolve-status');
+      const statusTxt = document.getElementById('link-resolve-text');
+      if (statusBox) statusBox.classList.remove('hidden');
+
+      let resolvedCount = 0;
+      const BATCH = 3;
+      for (let i = 0; i < pending.length; i += BATCH) {
+        const slice = pending.slice(i, i + BATCH);
+        if (statusTxt) {
+          statusTxt.textContent = `📍 กำลังสกัดพิกัดหมุดจริง (v4) จากลิงก์คอลัมน์ K (${Math.min(i + BATCH, pending.length)}/${pending.length})...`;
+        }
+        const results = await Promise.all(slice.map(st => resolveStopCoordsInBackground(st, forceAll)));
+        results.forEach(ok => { if (ok) resolvedCount++; });
+      }
+
+      if (statusBox) statusBox.classList.add('hidden');
+      isResolvingBatch = false;
+
+      if (resolvedCount > 0) {
+        chunkRouteCache = {};
+        legCache = {};
+        saveData(false);
+        renderAll();
+        showToast(`📍 ซิงค์พิกัดหมุดจริงจากลิงก์คอลัมน์ K สำเร็จ ${resolvedCount} จุด!`);
+      } else if (forceAll) {
+        showToast('⚠️ ไม่สามารถแกะพิกัดเพิ่มได้ กรุณาตรวจสอบว่า Deploy โค้ดชุดที่ 2 เป็น "รุ่นใหม่ (New version)" แล้ว');
+      }
+    }
+
+    window.forceResolveAllSheetLinks = function() {
+      resolveAllPendingSheetLinksInApp(true);
+    };
 
     window.saveStopFromModal = async function() {
       const trip = getActiveTrip();
@@ -2342,25 +2512,53 @@
       const stay = Math.max(0, parseInt(document.getElementById('st-stay').value, 10) || 0);
       const cost = Math.max(0, parseFloat(document.getElementById('st-cost').value) || 0);
       const pid = document.getElementById('st-link').value.trim();
+      const sheetLink = isUserDirectSheetMapsLink(pid) ? pid : '';
+      const coordsInput = document.getElementById('st-coords-preview').value.trim();
       const note = document.getElementById('st-note').value.trim();
+
+      let parsedManual = null;
+      if (coordsInput) {
+        const cm = coordsInput.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+        if (cm) parsedManual = { lat: parseFloat(cm[1]), lng: parseFloat(cm[2]) };
+      }
 
       let targetStop;
       if (idx >= 0 && trip.stops[idx]) {
         targetStop = trip.stops[idx];
         const linkChanged = pid !== (targetStop.pid || '');
-        Object.assign(targetStop, { day, name, type, stay, cost, pid, note });
-        if (linkChanged) {
+        const prevCoordStr = hasValidCoords(targetStop) ? `${targetStop.lat.toFixed(6)}, ${targetStop.lng.toFixed(6)}` : '';
+        const manualChanged = parsedManual && coordsInput !== prevCoordStr;
+
+        Object.assign(targetStop, { day, name, type, stay, cost, pid, sheetLink, note });
+        if (manualChanged) {
+          targetStop.lat = parsedManual.lat;
+          targetStop.lng = parsedManual.lng;
+          targetStop._manualCoords = true;
+          targetStop._exactPin = true;
+          targetStop._exactPinV4 = pid;
+          chunkRouteCache = {};
+        } else if (linkChanged || !parsedManual) {
+          targetStop._manualCoords = false;
           targetStop._exactPin = false;
-          resolveStopCoordsInBackground(targetStop).then(ok => {
-            if (ok) { saveData(false); renderTripPanel(); }
+          targetStop._exactPinV4 = '';
+          resolveStopCoordsInBackground(targetStop, true).then(ok => {
+            if (ok) { chunkRouteCache = {}; saveData(false); renderTripPanel(); }
           });
         }
       } else {
-        targetStop = { id: 'st_' + Date.now(), day, name, type, stay, cost, pid, note };
+        targetStop = { id: 'st_' + Date.now(), day, name, type, stay, cost, pid, sheetLink, note };
+        if (parsedManual) {
+          targetStop.lat = parsedManual.lat;
+          targetStop.lng = parsedManual.lng;
+          targetStop._manualCoords = true;
+          targetStop._exactPin = true;
+          targetStop._exactPinV4 = pid;
+        } else {
+          resolveStopCoordsInBackground(targetStop, true).then(ok => {
+            if (ok) { chunkRouteCache = {}; saveData(false); renderTripPanel(); }
+          });
+        }
         trip.stops.push(targetStop);
-        resolveStopCoordsInBackground(targetStop).then(ok => {
-          if (ok) { saveData(false); renderTripPanel(); }
-        });
       }
 
       closeModal('modal-stop');
@@ -2388,7 +2586,7 @@
       openMetaModal('+ สร้างทริปใหม่', `
         <div class="field">
           <label>ชื่อทริป</label>
-          <input id="nt-title" type="text" class="inp" placeholder="เช่น ทริปทะเลตะวันออก 2 วัน 1 คืน">
+          <input id="nt-title" type="text" class="inp" placeholder="เช่น ทริปเหนือ 69 (25 ธ.ค. 2569 – 2 ม.ค. 2570)">
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div class="field">
@@ -2506,7 +2704,7 @@
         </div>
         <div class="field">
           <label>เส้นทาง / รายละเอียดวันนี้ (ไม่บังคับ)</label>
-          <input id="add-day-route" type="text" class="inp" placeholder="เช่น ระยอง → จันทบุรี">
+          <input id="add-day-route" type="text" class="inp" placeholder="เช่น อ่างขาง → แม่แตง">
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button type="button" class="btn" onclick="closeModal('modal-trip-meta')">ยกเลิก</button>
@@ -2554,7 +2752,7 @@
         </div>
         <div class="field">
           <label>ชื่อเส้นทาง / หมายเหตุประจำวัน</label>
-          <input id="ed-day-route" type="text" class="inp" value="${escHtml(routeOnly)}" placeholder="เช่น กรุงเทพ → ระยอง">
+          <input id="ed-day-route" type="text" class="inp" value="${escHtml(routeOnly)}" placeholder="เช่น ดอยอ่างขาง → แม่แตง">
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button type="button" class="btn" onclick="closeModal('modal-trip-meta')">ยกเลิก</button>
@@ -2720,7 +2918,7 @@
     };
 
     // ============================================================================
-    // 9. NAVIGATE ALL DAY (ACCURATE PINS & MULTI-DAY PICKER)
+    // 9. NAVIGATE ALL DAY (ใช้ลิงก์ตรงจากคอลัมน์ K + นำทางรวมด้วยพิกัดหมุดจริง v4)
     // ============================================================================
     window.navigateActiveDay = function() {
       const trip = getActiveTrip();
@@ -2744,42 +2942,121 @@
 
     window.openDayNavOptionsModal = function(dk) {
       const trip = getActiveTrip();
-      const stops = trip.stops.filter(s => s.day === dk);
-      if (!stops.length) {
+      const dayItems = [];
+      trip.stops.forEach((s, globalIdx) => {
+        if (s.day === dk) dayItems.push({ s, globalIdx });
+      });
+
+      if (!dayItems.length) {
         showToast('ยังไม่มีจุดแวะในวันนี้');
         return;
       }
-      if (stops.length === 1) {
-        window.open(buildMobileSafePinUrl(stops[0]), '_blank', 'noopener');
+      if (dayItems.length === 1) {
+        window.open(buildDirectStopMapsUrl(dayItems[0].s), '_blank', 'noopener');
         closeModal('modal-trip-meta');
         return;
       }
 
+      const directPinsHtml = dayItems.map(({ s, globalIdx }) => {
+        const directUrl = buildDirectStopMapsUrl(s);
+        const rawLink = String(s.sheetLink || s.pid || '').trim();
+        const isSheetLink = isUserDirectSheetMapsLink(rawLink);
+        const isVerifiedV4 = hasValidCoords(s) && (s._exactPinV4 === rawLink || s._manualCoords || !isSheetLink);
+        const coordLabel = hasValidCoords(s)
+          ? `${isVerifiedV4 ? '✅ หมุดจริง' : '⏳ พิกัดเดิม'}: ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`
+          : '⏳ รอดึงพิกัดจากลิงก์';
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:var(--bg0);border:1px solid var(--bg3);border-radius:10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">#${globalIdx + 1} ${escHtml(s.name)}</div>
+              <div style="font-size:10.5px;color:${isSheetLink ? '#6ee7b7' : 'var(--muted)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                ${isSheetLink ? '🔗 ลิงก์ Sheet: ' + escHtml(formatShortLinkLabel(directUrl)) : '📍 พิกัดแผนที่'} • <span style="color:${isVerifiedV4 ? '#93c5fd' : '#fcd34d'};">${escHtml(coordLabel)}</span>
+              </div>
+            </div>
+            <a href="${escHtml(directUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-em" style="text-decoration:none;flex-shrink:0;">🚀 เปิดลิงก์</a>
+          </div>
+        `;
+      }).join('');
+
+      const stops = dayItems.map(x => x.s);
       const chunks = [];
       for (let i = 0; i < stops.length; i += 9) {
         const slice = stops.slice(i === 0 ? 0 : i - 1, i + 9);
         if (slice.length >= 2) chunks.push(slice);
       }
+      window._activeNavDayKey = dk;
+      window._activeNavChunks = chunks;
 
-      const buildUrl = (arr, fromGps) => {
-        const dest = stopToDirParam(arr[arr.length - 1]);
-        const wpArr = fromGps ? arr.slice(0, -1) : arr.slice(1, -1);
-        const origParam = fromGps ? '' : `&origin=${encodeURIComponent(stopToDirParam(arr[0]))}`;
-        const wpParam = wpArr.length ? `&waypoints=${encodeURIComponent(wpArr.map(stopToDirParam).join('|'))}` : '';
-        return `https://www.google.com/maps/dir/?api=1${origParam}&destination=${encodeURIComponent(dest)}${wpParam}&travelmode=driving`;
-      };
-
-      const rows = chunks.map((ch, idx) => `
+      const multiRowsHtml = chunks.map((ch, idx) => `
         <div style="padding:9px;background:var(--bg0);border:1px solid var(--bg3);border-radius:11px;display:flex;flex-direction:column;gap:6px;">
-          <div style="font-size:12px;font-weight:700;color:#fde68a;">ช่วงที่ ${idx + 1}: ${escHtml(ch[0].name)} → ${escHtml(ch[ch.length - 1].name)} (${ch.length} จุด)</div>
+          <div style="font-size:11.5px;font-weight:700;color:#fde68a;">เส้นทางรวมหลายจุด ${chunks.length > 1 ? 'ช่วงที่ ' + (idx + 1) : ''}: ${escHtml(ch[0].name)} → ${escHtml(ch[ch.length - 1].name)}</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-            <a href="${escHtml(buildUrl(ch, false))}" target="_blank" rel="noopener" class="btn btn-sm btn-amber" style="text-decoration:none;">🚀 นำทางตามแผน</a>
-            <a href="${escHtml(buildUrl(ch, true))}" target="_blank" rel="noopener" class="btn btn-sm btn-em" style="text-decoration:none;">📍 เริ่มจาก GPS ปัจจุบัน</a>
+            <button type="button" class="btn btn-sm btn-amber" onclick="launchVerifiedMultiStopNav(${idx}, false)">🚀 นำทางรวมตามแผน</button>
+            <button type="button" class="btn btn-sm btn-blue" onclick="launchVerifiedMultiStopNav(${idx}, true)">📍 เริ่มจาก GPS ปัจจุบัน</button>
           </div>
         </div>
       `).join('');
 
-      openMetaModal(`🚀 นำทาง ${formatDayCodeLabel(dk, trip.days[dk])}`, rows);
+      openMetaModal(`🚀 นำทาง ${formatDayCodeLabel(dk, trip.days[dk])}`, `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="font-size:11.5px;font-weight:800;color:#6ee7b7;">🔗 เปิดลิงก์ Google Maps จาก Google Sheet (คอลัมน์ K) โดยตรง:</div>
+          <button type="button" class="btn btn-sm" onclick="refreshDayPinsInModal('${escHtml(dk)}')">🔄 ซิงค์หมุดวันนี้ใหม่</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;">${directPinsHtml}</div>
+        <div style="border-top:1px solid var(--bg3);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:11px;color:var(--muted);">🛣️ หรือเปิดเส้นทางต่อเนื่องหลายจุดพร้อมกัน (ดึงพิกัดหมุดจริงจากลิงก์คอลัมน์ K อัตโนมัติ):</div>
+          ${multiRowsHtml}
+        </div>
+      `);
+    };
+
+    window.refreshDayPinsInModal = async function(dk) {
+      const trip = getActiveTrip();
+      const dayStops = trip.stops.filter(s => s.day === dk);
+      if (!dayStops.length) return;
+      showToast('📍 กำลังดึงพิกัดหมุดจริงจากลิงก์คอลัมน์ K ใหม่...');
+      dayStops.forEach(s => { s._manualCoords = false; s._exactPinV4 = ''; });
+      await Promise.all(dayStops.map(s => resolveStopCoordsInBackground(s, true)));
+      chunkRouteCache = {};
+      legCache = {};
+      saveData(false);
+      renderAll();
+      openDayNavOptionsModal(dk);
+      showToast('✅ อัปเดตพิกัดหมุดจริงของวันนี้เรียบร้อย!');
+    };
+
+    window.launchVerifiedMultiStopNav = async function(chunkIdx, fromGps) {
+      const arr = (window._activeNavChunks || [])[chunkIdx];
+      if (!arr || arr.length < 2) return;
+
+      const navWin = window.open('about:blank', '_blank');
+
+      const unverified = arr.filter(s => {
+        const rawLink = String(s.sheetLink || s.pid || '').trim();
+        return isUserDirectSheetMapsLink(rawLink) && s._exactPinV4 !== rawLink && !s._manualCoords;
+      });
+
+      if (unverified.length > 0 && gsheetCfg.url) {
+        showToast(`📍 กำลังดึงพิกัดหมุดจริงจากลิงก์คอลัมน์ K (${unverified.length} จุด)...`);
+        await Promise.all(unverified.map(s => resolveStopCoordsInBackground(s, true)));
+        chunkRouteCache = {};
+        legCache = {};
+        saveData(false);
+        renderAll();
+        if (window._activeNavDayKey) openDayNavOptionsModal(window._activeNavDayKey);
+      }
+
+      const dest = stopToDirParam(arr[arr.length - 1]);
+      const wpArr = fromGps ? arr.slice(0, -1) : arr.slice(1, -1);
+      const origParam = fromGps ? '' : `&origin=${encodeURIComponent(stopToDirParam(arr[0]))}`;
+      const wpParam = wpArr.length ? `&waypoints=${encodeURIComponent(wpArr.map(stopToDirParam).join('|'))}` : '';
+      const finalUrl = `https://www.google.com/maps/dir/?api=1${origParam}&destination=${encodeURIComponent(dest)}${wpParam}&travelmode=driving`;
+
+      if (navWin) {
+        navWin.location.href = finalUrl;
+      } else {
+        window.location.href = finalUrl;
+      }
     };
 
     // ============================================================================
@@ -2828,10 +3105,9 @@
 
       const results = [];
 
-      // If user pasted a Google Maps link
       if (/^https?:\/\//i.test(q)) {
-        let resolved = null;
-        if (gsheetCfg.url) {
+        let resolved = extractCoordsFromUrlClient(q);
+        if (!resolved && gsheetCfg.url) {
           try {
             const r = await fetch(`${gsheetCfg.url}?action=resolveUrl&url=${encodeURIComponent(q)}`);
             const j = await r.json();
@@ -2843,7 +3119,8 @@
           address: q,
           lat: resolved ? resolved.lat : 13.7563,
           lng: resolved ? resolved.lng : 100.5018,
-          pid: q
+          pid: q,
+          sheetLink: q
         });
       } else {
         try {
@@ -2856,7 +3133,8 @@
               address: item.display_name || '',
               lat: parseFloat(item.lat),
               lng: parseFloat(item.lon),
-              pid: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shortName)}`
+              pid: `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lon}`,
+              sheetLink: ''
             });
           });
         } catch (e) {}
@@ -2874,7 +3152,7 @@
           <div style="font-size:11px;color:var(--muted);word-break:break-word;">${escHtml(r.address)}</div>
           <div style="display:flex;gap:6px;margin-top:4px;">
             <button type="button" class="btn btn-sm btn-em" onclick="addSearchResultToTrip(${i})">+ เพิ่มเข้าทริป</button>
-            <a href="${escHtml(buildMobileSafePinUrl(r))}" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none;">🚀 นำทาง</a>
+            <a href="${escHtml(buildDirectStopMapsUrl(r))}" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none;">🚀 นำทาง</a>
           </div>
         </div>
       `).join('');
@@ -2903,8 +3181,11 @@
         cost: 0,
         note: '',
         pid: r.pid,
+        sheetLink: r.sheetLink || '',
         lat: r.lat,
-        lng: r.lng
+        lng: r.lng,
+        _exactPin: true,
+        _exactPinV4: r.sheetLink || r.pid
       });
       saveData(true);
       switchTab('trip');
@@ -2925,7 +3206,7 @@
       const dot = document.getElementById('gs-dot');
       const txt = document.getElementById('gs-pill-text');
       const sub = document.getElementById('gs-status-sub');
-      const connected = Boolean(gsheetCfg.url);
+      const connected = Boolean(gsheetCfg.url || gsheetCfg.sheetUrl);
       if (dot) dot.classList.toggle('ok', connected);
       if (txt) txt.textContent = connected ? 'Google Sheet' : 'เชื่อม Sheet';
       if (sub) {
@@ -2937,53 +3218,150 @@
 
     window.openGSheetModal = function() {
       document.getElementById('gs-url-inp').value = gsheetCfg.url || '';
+      document.getElementById('gs-sheet-url-inp').value = gsheetCfg.sheetUrl || '';
       document.getElementById('gs-key-inp').value = gsheetCfg.userKey || 'meerang69';
       document.getElementById('gs-auto-inp').checked = gsheetCfg.autoSync === true;
-      document.getElementById('gas-code-preview').textContent = RAW_GAS_SOURCE;
+      document.getElementById('gas-code-preview').textContent = GAS_SETUP_GUIDE;
       updateGSheetBadge();
       document.getElementById('modal-gsheet').classList.remove('hidden');
     };
 
     window.saveAndTestGSheet = async function() {
       const url = document.getElementById('gs-url-inp').value.trim();
+      const sheetUrl = document.getElementById('gs-sheet-url-inp').value.trim();
       const userKey = document.getElementById('gs-key-inp').value.trim() || 'meerang69';
       const autoSync = document.getElementById('gs-auto-inp').checked === true;
-      if (!url) {
-        showToast('กรุณาวางลิงก์ Web App URL');
+      if (!url && !sheetUrl) {
+        showToast('กรุณาวางลิงก์ Web App URL หรือลิงก์ Google Sheet');
         return;
       }
       gsheetCfg.url = url;
+      gsheetCfg.sheetUrl = sheetUrl;
       gsheetCfg.userKey = userKey;
       gsheetCfg.autoSync = autoSync;
       saveGSheetCfg();
       updateGSheetBadge();
 
-      try {
-        const resp = await fetch(`${url}?action=ping&userKey=${encodeURIComponent(userKey)}`);
-        const data = await resp.json();
-        if (data && data.ok) {
-          showToast('✅ ' + (data.msg || 'เชื่อมต่อ Google Sheets สำเร็จ!'));
-        } else {
-          showToast('⚠️ เชื่อมต่อไม่สำเร็จ: ' + (data && data.error ? data.error : 'ตรวจสอบสิทธิ์ Anyone'));
+      if (url) {
+        try {
+          const resp = await fetch(`${url}?action=ping&userKey=${encodeURIComponent(userKey)}`);
+          const data = await resp.json();
+          if (data && data.ok) {
+            if (data.version !== 'v4_exact_pin') {
+              showToast('⚠️ เชื่อมต่อได้ แต่ Apps Script ยังเป็นรุ่นเก่า อย่าลืมวางโค้ดชุดที่ 2 แล้วกด Deploy > รุ่นใหม่');
+            } else {
+              showToast('✅ ' + (data.msg || 'เชื่อมต่อ Google Sheets (v4_exact_pin) สำเร็จ!'));
+            }
+          } else {
+            showToast('⚠️ เชื่อมต่อไม่สำเร็จ: ' + (data && data.error ? data.error : 'ตรวจสอบสิทธิ์ Anyone'));
+          }
+        } catch (err) {
+          showToast('⚠️ ไม่สามารถติดต่อ Web App URL ได้ กรุณาตรวจสอบการ Deploy');
         }
-      } catch (err) {
-        showToast('⚠️ ไม่สามารถติดต่อ Web App URL ได้ กรุณาตรวจสอบการ Deploy');
+      } else {
+        showToast('✅ บันทึกลิงก์ Google Sheet แล้ว กด "ดึงทริป & ลิงก์จาก Sheet" ได้เลย');
       }
     };
 
     window.disconnectGSheet = function() {
       gsheetCfg.url = '';
+      gsheetCfg.sheetUrl = '';
       gsheetCfg.autoSync = false;
       saveGSheetCfg();
       document.getElementById('gs-url-inp').value = '';
+      document.getElementById('gs-sheet-url-inp').value = '';
       document.getElementById('gs-auto-inp').checked = false;
       updateGSheetBadge();
       showToast('ตัดการเชื่อมต่อ Google Sheets แล้ว');
     };
 
+    async function tryLoadFromDirectSheetUrl(sheetUrl, userKey) {
+      const m = String(sheetUrl || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (!m || !m[1]) return null;
+      const sheetId = m[1];
+      const gvizUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&sheet=Trip_Stops_View`;
+      const resp = await fetch(gvizUrl);
+      const txt = await resp.text();
+      const jsonMatch = txt.match(/google\.visualization\.Query\.setResponse\(([\s\S]+)\);?\s*$/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[1]);
+      const rows = (parsed && parsed.table && parsed.table.rows) || [];
+      if (!rows.length) return null;
+
+      const byTrip = {};
+      const tripOrder = [];
+      rows.forEach((rObj, idx) => {
+        const c = (rObj && rObj.c) || [];
+        const val = i => (c[i] && (c[i].f || c[i].v) != null ? String(c[i].f || c[i].v).trim() : '');
+        const uk = val(0);
+        if (uk !== userKey || uk === 'User_Key') return;
+        const title = val(1) || 'ทริปจาก Google Sheet';
+        const seq = parseInt(val(2), 10) || (idx + 1);
+        const day = val(3) || 'D1';
+        const dateText = val(4);
+        const name = val(5);
+        const type = val(6) || 'travel';
+        const stay = parseFloat(val(7).replace(/,/g, '')) || 0;
+        const cost = parseFloat(val(8).replace(/,/g, '')) || 0;
+        const note = val(9);
+        const link = val(10);
+        if (!name && !link) return;
+
+        if (!byTrip[title]) {
+          byTrip[title] = {
+            id: 'trip_sheet_' + tripOrder.length,
+            title,
+            dayOrder: [],
+            days: {},
+            stops: []
+          };
+          tripOrder.push(title);
+        }
+        const tr = byTrip[title];
+        if (!tr.dayOrder.includes(day)) {
+          const iso = inferIsoFromThaiText(dateText);
+          const lbl = dateText ? `${day}-${dateText}` : day;
+          tr.dayOrder.push(day);
+          tr.days[day] = { short: lbl, dateIso: iso, dateText, title: lbl, start: '08:00' };
+        }
+
+        let prevStop = null;
+        trips.forEach(oldTr => {
+          (oldTr.stops || []).forEach(os => {
+            if (link && (os.sheetLink === link || os.pid === link) && hasValidCoords(os) && os._exactPinV4 === link) {
+              prevStop = os;
+            }
+          });
+        });
+
+        tr.stops.push({
+          id: 'st_s_' + seq,
+          _seq: seq,
+          day,
+          dateText,
+          name: name || 'หมุดจาก Google Sheet',
+          type,
+          stay,
+          cost,
+          note,
+          pid: link,
+          sheetLink: link,
+          lat: prevStop ? prevStop.lat : undefined,
+          lng: prevStop ? prevStop.lng : undefined,
+          _exactPin: prevStop ? true : false,
+          _exactPinV4: prevStop ? link : ''
+        });
+      });
+
+      return tripOrder.map(t => {
+        byTrip[t].stops.sort((a, b) => a._seq - b._seq);
+        return byTrip[t];
+      });
+    }
+
     window.syncUploadGSheet = async function(silent) {
       if (!gsheetCfg.url) {
-        if (!silent) showToast('กรุณาตั้งค่าเชื่อมต่อ Google Sheet ก่อน');
+        if (!silent) showToast('กรุณาตั้งค่า Web App URL ในเมนู Google Sheet ก่อน');
         return;
       }
       if (!silent) showToast('☁️ กำลังอัปโหลดข้อมูลขึ้น Google Sheet...');
@@ -3019,46 +3397,76 @@
     };
 
     window.syncDownloadGSheet = async function() {
-      if (!gsheetCfg.url) {
+      if (!gsheetCfg.url && !gsheetCfg.sheetUrl) {
+        openGSheetModal();
         showToast('กรุณาตั้งค่าเชื่อมต่อ Google Sheet ก่อน');
         return;
       }
-      showToast('📥 กำลังดึงข้อมูลจาก Google Sheet...');
+      showToast('📥 กำลังดึงทริปและลิงก์ Google Maps (คอลัมน์ K) จาก Sheet...');
+      const userKey = gsheetCfg.userKey || 'meerang69';
+
       try {
-        const resp = await fetch(`${gsheetCfg.url}?action=load&userKey=${encodeURIComponent(gsheetCfg.userKey || 'meerang69')}`);
-        const data = await resp.json();
-        if (data && data.ok && data.found && Array.isArray(data.trips) && data.trips.length) {
-          trips = data.trips;
+        let loadedTrips = null;
+        let loadedActiveId = '';
+        let updatedAt = '';
+
+        if (gsheetCfg.url) {
+          const resp = await fetch(`${gsheetCfg.url}?action=load&userKey=${encodeURIComponent(userKey)}`);
+          const data = await resp.json();
+          if (data && data.ok && data.version !== 'v4_exact_pin' && !warnedOldGasVersion) {
+            warnedOldGasVersion = true;
+            setTimeout(() => showToast('⚠️ อย่าลืมอัปเดตโค้ดชุดที่ 2 (Code.gs) ใน Apps Script แล้วกด Deploy > รุ่นใหม่ (New version)'), 1600);
+          }
+          if (data && data.ok && data.found && Array.isArray(data.trips) && data.trips.length) {
+            loadedTrips = data.trips;
+            loadedActiveId = data.activeTripId || '';
+            updatedAt = data.updatedAt || '';
+          }
+        }
+
+        if (gsheetCfg.sheetUrl) {
+          try {
+            const directSheetTrips = await tryLoadFromDirectSheetUrl(gsheetCfg.sheetUrl, userKey);
+            if (directSheetTrips && directSheetTrips.length) {
+              if (!loadedTrips) {
+                loadedTrips = directSheetTrips;
+              } else {
+                directSheetTrips.forEach(dTr => {
+                  const matchTr = loadedTrips.find(x => x.title === dTr.title) || (loadedTrips.length === 1 ? loadedTrips[0] : null);
+                  if (matchTr) {
+                    dTr.stops.forEach((ds, idx) => {
+                      if (ds.sheetLink && matchTr.stops[idx]) {
+                        matchTr.stops[idx].pid = ds.sheetLink;
+                        matchTr.stops[idx].sheetLink = ds.sheetLink;
+                      }
+                    });
+                  }
+                });
+              }
+            }
+          } catch (eDirect) {}
+        }
+
+        if (loadedTrips && loadedTrips.length) {
+          trips = loadedTrips;
           trips.forEach(normalizeTripStructure);
-          activeTripId = data.activeTripId || trips[0].id;
+          activeTripId = loadedActiveId || trips[0].id;
           activeDayFilter = 'ALL';
-          gsheetCfg.lastSync = data.updatedAt || new Date().toTimeString().slice(0, 5);
+          chunkRouteCache = {};
+          legCache = {};
+          gsheetCfg.lastSync = updatedAt || new Date().toTimeString().slice(0, 5);
           saveGSheetCfg();
           saveData(false);
           closeModal('modal-gsheet');
           renderAll();
-          showToast(`✅ ดึงข้อมูล ${trips.length} ทริปจาก Sheet สำเร็จ!`);
+          showToast(`✅ ดึงลิงก์ Google Maps จาก Sheet สำเร็จ (${getActiveTrip().stops.length} จุด)!`);
+
+          resolveAllPendingSheetLinksInApp(false);
         } else {
-          showToast('ไม่พบข้อมูลทริปสำหรับรหัส ' + (gsheetCfg.userKey || 'meerang69'));
+          showToast('ไม่พบข้อมูลทริปสำหรับรหัส ' + userKey);
         }
       } catch (err) {
-        showToast('⚠️ ดึงข้อมูลจาก Sheet ไม่สำเร็จ');
-      }
-    };
-
-    window.copyGasCode = function() {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = RAW_GAS_SOURCE;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showToast('📋 คัดลอกโค้ด Google Apps Script แล้ว');
-      } catch (e) {
-        showToast('สามารถลากคลุมโค้ดในกล่องด้านล่างเพื่อคัดลอกได้เลย');
+        showToast('⚠️ ดึงข้อมูลจาก Sheet ไม่สำเร็จ กรุณาตรวจสอบลิงก์และการ Deploy');
       }
     };
 
@@ -3075,6 +3483,7 @@
       loadData();
       initMap();
       renderAll();
+      setTimeout(() => resolveAllPendingSheetLinksInApp(false), 600);
     }
 
     if (document.readyState === 'loading') {
