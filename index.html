@@ -936,8 +936,47 @@
       font-weight: 800;
       font-size: 12px;
       color: #fff;
-      border: 2px solid #ffffff;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Map Category Legend */
+    .map-legend {
+      position: absolute;
+      bottom: 12px;
+      left: 10px;
+      z-index: 450;
+      background: rgba(9, 14, 23, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      max-width: calc(100% - 20px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      pointer-events: auto;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1.5px solid #ffffff;
+      flex-shrink: 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
     /* Split-Screen Desktop & Tablet (>= 768px) */
@@ -1002,6 +1041,7 @@
           <button type="button" id="btn-map-style" class="map-btn" onclick="cycleMapStyle()">☀️ โหมดสว่าง (Google)</button>
           <button type="button" id="btn-route-toggle" class="map-btn active" onclick="toggleRouteLine()">🛣️ เส้นทางถนนจริง: เปิด</button>
         </div>
+        <div id="map-legend" class="map-legend"></div>
       </section>
 
       <!-- Left Panel / Mobile Bottom Sheet -->
@@ -1760,13 +1800,30 @@
     const TH_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     const CAT_META = {
-      home:   { label: '🏠 บ้าน/จุดเริ่มต้น', color: '#10b981' },
-      travel: { label: '📸 สถานที่ท่องเที่ยว', color: '#ef4444' },
-      hotel:  { label: '🏨 ที่พัก/โรงแรม', color: '#8b5cf6' },
-      camp:   { label: '⛺ ลานกางเต็นท์', color: '#059669' },
-      sleep:  { label: '☕ จุดพักรถ/แวะซื้อของ', color: '#3b82f6' },
-      food:   { label: '🍜 ร้านอาหาร/คาเฟ่', color: '#f59e0b' }
+      home:   { label: '🏠 บ้าน/จุดเริ่มต้น', short: '🏠 บ้าน/เริ่ม', color: '#0f172a' },
+      travel: { label: '📸 สถานที่ท่องเที่ยว', short: '📸 ท่องเที่ยว', color: '#ef4444' },
+      hotel:  { label: '🏨 ที่พัก/โรงแรม', short: '🏨 ที่พัก', color: '#9333ea' },
+      camp:   { label: '⛺ ลานกางเต็นท์', short: '⛺ กางเต็นท์', color: '#16a34a' },
+      sleep:  { label: '☕ จุดพักรถ/แวะซื้อของ', short: '☕ จุดพักรถ', color: '#06b6d4' },
+      food:   { label: '🍜 ร้านอาหาร/คาเฟ่', short: '🍜 อาหาร/คาเฟ่', color: '#f59e0b' }
     };
+
+    function resolveCategoryKey(rawType) {
+      const t = String(rawType || '').trim().toLowerCase();
+      if (!t) return 'travel';
+      if (CAT_META[t]) return t;
+      if (/home|start|บ้าน|จุดเริ่ม/.test(t)) return 'home';
+      if (/hotel|resort|homestay|ที่พัก|โรงแรม|รีสอร์ท|โฮมสเตย์/.test(t)) return 'hotel';
+      if (/camp|tent|กางเต็นท์|แคมป์/.test(t)) return 'camp';
+      if (/sleep|rest|stop|gas|7-11|พักรถ|แวะซื้อ|ปั๊ม/.test(t)) return 'sleep';
+      if (/food|cafe|coffee|restaurant|อาหาร|คาเฟ่|กาแฟ|กิน/.test(t)) return 'food';
+      if (/travel|sight|เที่ยว|ท่องเที่ยว/.test(t)) return 'travel';
+      return 'travel';
+    }
+
+    function getCatMeta(rawType) {
+      return CAT_META[resolveCategoryKey(rawType)] || CAT_META.travel;
+    }
 
     const MAP_STYLES = [
       {
@@ -1963,6 +2020,7 @@
       tr.stops.forEach((st, idx) => {
         if (!st.id) st.id = 'st_' + Date.now() + '_' + idx;
         st.day = String(st.day || cleanOrder[0] || 'D1').trim();
+        st.type = resolveCategoryKey(st.type);
 
         const rawSheetLink = String(st.sheetLink || st.mapUrl || st.link || st.pid || '').trim();
         if (rawSheetLink) {
@@ -2312,6 +2370,16 @@
       routeLayer = L.layerGroup().addTo(map);
       markerLayer = L.layerGroup().addTo(map);
       searchLayer = L.layerGroup().addTo(map);
+      renderMapLegend();
+    }
+
+    function renderMapLegend() {
+      const el = document.getElementById('map-legend');
+      if (!el) return;
+      el.innerHTML = Object.keys(CAT_META).map(k => {
+        const c = CAT_META[k];
+        return `<span class="legend-item"><span class="legend-dot" style="background:${c.color};"></span>${escHtml(c.short)}</span>`;
+      }).join('');
     }
 
     function applyMapStyle() {
@@ -2446,7 +2514,7 @@
       const bounds = [];
 
       validStops.forEach(({ st, idx }) => {
-        const cat = CAT_META[st.type] || CAT_META.travel;
+        const cat = getCatMeta(st.type);
         const icon = L.divIcon({
           className: '',
           html: `<div class="num-marker" style="background:${cat.color};">${idx + 1}</div>`,
@@ -2458,6 +2526,7 @@
         const mk = L.marker([st.lat, st.lng], { icon }).addTo(markerLayer);
         mk.bindPopup(`
           <div style="min-width:185px;font-family:'Noto Sans Thai',sans-serif;">
+            <div style="display:inline-block;padding:2px 7px;border-radius:6px;background:${cat.color};color:#fff;font-size:10px;font-weight:700;margin-bottom:4px;">${escHtml(cat.label)}</div>
             <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:3px;">#${idx + 1} ${escHtml(st.name)}</div>
             <div style="font-size:10.5px;color:#64748b;margin-bottom:5px;">📍 ${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}</div>
             ${st.note ? `<div style="font-size:11px;color:#475569;margin-bottom:6px;">${escHtml(st.note)}</div>` : ''}
@@ -2650,7 +2719,7 @@
 
         dayStops.forEach(({ st, idx }, posInDay) => {
           const m = metaByIdx[idx] || { seq: idx + 1, arriveHm: '08:00', departHm: '08:00', alertHm: '07:55', stayMins: 0 };
-          const cat = CAT_META[st.type] || CAT_META.travel;
+          const cat = getCatMeta(st.type);
 
           if (m.legFromPrev) {
             const leg = m.legFromPrev;
@@ -2680,7 +2749,7 @@
             <div class="stop-head">
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                 <span class="seq-badge" style="background:${cat.color};color:#fff;">#${idx + 1}</span>
-                <span class="cat-pill">${cat.label}</span>
+                <span class="cat-pill" style="border-color:${cat.color};"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${cat.color};margin-right:5px;"></span>${cat.label}</span>
                 <select class="day-move-sel" title="ย้ายไปวันเดินทางอื่น" onchange="moveStopToDay(${idx}, this.value)">${dayOptions}</select>
               </div>
               <div style="display:flex;align-items:center;gap:4px;">
